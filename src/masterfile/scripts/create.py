@@ -31,8 +31,7 @@ def run(masterfile_path: str, out_file: str) -> int:
 
 def write_blank_dictionary(mf: Masterfile, mapping: dict[str, set[str]], output: TextIO) -> None:
     for component in mf.components:
-        for val in mapping[component]:
-            output.write(f"{component},{val}\r\n")
+        output.writelines(f"{component},{val}\r\n" for val in mapping[component])
 
 
 def column_components(mf: Masterfile) -> dict[str, set[str]]:

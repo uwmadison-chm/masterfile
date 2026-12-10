@@ -130,7 +130,7 @@ def test_find_root_walks_up_to_the_settings_file(tmp_path: Path, monkeypatch) ->
     monkeypatch.chdir(deep)
     assert find_root() == Path("../..")
     monkeypatch.chdir(tmp_path)
-    assert find_root() == Path(".")
+    assert find_root() == Path()
 
 
 def test_find_root_outside_a_masterfile(tmp_path: Path) -> None:

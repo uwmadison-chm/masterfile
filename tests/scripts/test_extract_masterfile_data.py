@@ -1,12 +1,8 @@
-#!/usr/bin/env python
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
-
-from os import path
 
 import pytest
 
@@ -18,7 +14,7 @@ from masterfile.scripts import extract
 
 @pytest.fixture
 def input_file(example_path):
-    return path.join(example_path, "foo_input.csv")
+    return str(example_path / "foo_input.csv")
 
 
 @pytest.fixture

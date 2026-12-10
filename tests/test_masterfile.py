@@ -85,7 +85,7 @@ class TestMasterfile:
         assert Masterfile.load(good_path, with_dictionary=False).dictionary is None
 
     def test_extra_files(self, good_path, problems_path):
-        extra = str(Path(problems_path) / "bar.csv")
+        extra = str(problems_path / "bar.csv")
         mf = Masterfile.load(good_path, extra_files=[extra])
         assert mf.files[-1].path == extra
 
@@ -99,7 +99,7 @@ class TestMasterfile:
             _ = mf.dataframe
 
     def test_duplicates_are_kept_for_validation(self, example_path):
-        mf = Masterfile.load(Path(example_path) / "duplicates")
+        mf = Masterfile.load(example_path / "duplicates")
         f1 = next(f for f in mf.files if f.path.endswith("f1.csv"))
         assert f1.column_values("ppt_id") == ["1", "2", "10", "2"]
         assert [type(p) for p in mf.join_problems()] == [
