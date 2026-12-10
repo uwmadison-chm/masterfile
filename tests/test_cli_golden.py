@@ -236,11 +236,60 @@ def test_pretty() -> None:
 
 
 def test_create() -> None:
-    # Row order comes from set iteration and isn't stable (#20), so compare sorted lines.
     result = run("-C", "good", "create")
     assert result.returncode == 0, result.stderr
-    lines = sorted(result.stdout.splitlines(keepends=True))
-    assert_golden(b"".join(lines), "good.create.sorted.csv")
+    assert_golden(result.stdout, "good.create.csv")
+
+
+def test_create_output_loads_as_a_dictionary(tmp_path: Path) -> None:
+    mf = tmp_path / "mf"
+    shutil.copytree(EXAMPLES / "good", mf, ignore=shutil.ignore_patterns("dictionary"))
+    (mf / "dictionary").mkdir()
+    result = run("-C", str(mf), "create", "dictionary/blank.csv")
+    assert result.returncode == 0, result.stderr
+    result = run("-C", str(mf), "validate")
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_create_skips_misformatted_columns(tmp_path: Path) -> None:
+    (tmp_path / "settings.yml").write_text("index_column: id\ncomponents: [a, b]\n")
+    (tmp_path / "d.csv").write_text("id,x_1,short,x_2_extra\n1,2,3,4\n")
+    result = run("-C", str(tmp_path), "create")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == b"component,short_name\r\na,x\r\nb,1\r\n"
+    assert b"skipping short" in result.stderr
+    assert b"skipping x_2_extra" in result.stderr
+
+
+def test_non_ascii_round_trips_as_utf8(tmp_path: Path) -> None:
+    mf = tmp_path / "mf"
+    (mf / "dictionary").mkdir(parents=True)
+    (mf / "settings.yml").write_text("index_column: id\ncomponents: [m, v]\n")
+    (mf / "d.csv").write_text("id,sr_café\nñ1,日本\n", encoding="utf-8")
+    (mf / "dictionary" / "dict.csv").write_text(
+        "component,short_name,label\nm,sr,Größe\nv,café,naïve\n", encoding="utf-8"
+    )
+    joined = run("-C", str(mf), "join")
+    assert joined.returncode == 0, joined.stderr
+    assert joined.stdout == "id,sr_café\r\nñ1,日本\r\n".encode()
+    pretty = run("-C", str(mf), "pretty")
+    assert pretty.returncode == 0, pretty.stderr
+    assert "Größe".encode() in pretty.stdout
+    assert "naïve".encode() in pretty.stdout
+    created = run("-C", str(mf), "create")
+    assert created.returncode == 0, created.stderr
+    assert "v,café\r\n".encode() in created.stdout
+    extracted = run("-C", str(mf), "extract", "d.csv", "-o", "-")
+    assert extracted.returncode == 0, extracted.stderr
+    assert extracted.stdout == joined.stdout
+
+
+@pytest.mark.parametrize("command", ["join", "create", "pretty", "extract"])
+def test_csv_output_is_crlf(command: str) -> None:
+    args = ["../foo_input.csv", "-o", "-", *EXTRACT_FLAGS] if command == "extract" else []
+    result = run(command, *args, cwd=EXAMPLES / "good")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count(b"\n") == result.stdout.count(b"\r\n") > 0
 
 
 def test_dos() -> None:

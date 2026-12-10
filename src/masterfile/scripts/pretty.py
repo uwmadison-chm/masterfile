@@ -16,7 +16,7 @@ import logging
 from pathlib import Path
 from typing import TextIO
 
-from masterfile.masterfile import Masterfile
+from masterfile.masterfile import LINE_ENDING, Masterfile
 from masterfile.scripts._common import file_or_stdout
 
 logger = logging.getLogger(__name__)
@@ -25,7 +25,7 @@ Row = dict[str, str]
 
 
 def item_row_dict(mf: Masterfile, column: str, component: str, part: str) -> Row:
-    row: Row = {"item": column, "compoment": component, "value": part}
+    row: Row = {"item": column, "component": component, "value": part}
     if mf.dictionary is not None and (component, part) in mf.dictionary:
         row.update(mf.dictionary[component, part])
     else:
@@ -66,7 +66,7 @@ def make_pretty_rows(mf: Masterfile, condense: bool = True) -> list[Row]:
 def write_rows(rows: list[Row], output: TextIO) -> None:
     # Columns in order of first appearance; cells a row lacks are empty.
     fieldnames = list(dict.fromkeys(key for row in rows for key in row))
-    writer = csv.DictWriter(output, fieldnames=fieldnames, lineterminator="\n")
+    writer = csv.DictWriter(output, fieldnames=fieldnames, lineterminator=LINE_ENDING)
     writer.writeheader()
     writer.writerows(rows)
 

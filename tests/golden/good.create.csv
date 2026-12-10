@@ -1,0 +1,9 @@
+component,short_name
+modality,sr
+timepoint,t1
+timepoint,3mo
+measure,bar
+measure,foo
+variable,var2
+variable,sum
+variable,var1
