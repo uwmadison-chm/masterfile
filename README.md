@@ -116,44 +116,10 @@ Here are some (all?) of the things to do to verify you have semantically reasona
 
 * Variable parts not in dictionaries
 * Missing participant_id column
-* Repeated paticipant_id column
+* Repeated participant_id column
 * Blanks in participant_id column
 * Duplicate columns
 * Column names not matching format
-
-## Getting started for development
-
-Create a virtualenv:
-
-    virtualenv ~/env/masterfile
-    source ~/env/masterfile/bin/activate
-
-Install the requirements and this module for development:
-
-    pip install -r requirements_dev.txt
-    pip install -e .
-
-Run tests:
-
-    pytest
-
-Run tests across all supported Python versions:
-
-    tox
-
-To run in a specific python version:
-
-    tox -e py37
-
-## Credits
-
-Written by Nate Vack <njvack@wisc.edu> with help from Dan Fitch <dfitch@wisc.edu>
-
-masterfile packages some wonderful tools: [schema](https://github.com/halst/schema) and [attrs](https://github.com/python-attrs/attrs).
-
-schema is copyright (c) 2012 Vladimir Keleshev, vladimir@keleshev.com
-
-attrs is copyright (c) 2015 Hynek Schlawack
 
 ## Development
 
@@ -164,3 +130,7 @@ You need [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
     just fmt       # auto-fix lint and formatting
 
 The tests in `tests/test_cli_golden.py` compare command output byte-for-byte with files in `tests/golden/`. If you change output on purpose, run `just update-golden` and commit the diff.
+
+## Credits
+
+Written by Nate Vack <njvack@wisc.edu> with help from Dan Fitch <dfitch@wisc.edu>
