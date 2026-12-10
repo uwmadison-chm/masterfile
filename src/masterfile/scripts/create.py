@@ -13,11 +13,16 @@ stdout.
 
 from __future__ import annotations
 
+import csv
+import logging
+import math
 from collections import defaultdict
 from typing import TextIO
 
-from masterfile.masterfile import Masterfile
+from masterfile.masterfile import LINE_ENDING, Masterfile, column_sort_dict
 from masterfile.scripts._common import file_or_stdout
+
+logger = logging.getLogger(__name__)
 
 
 def run(masterfile_path: str, out_file: str) -> int:
@@ -30,18 +35,29 @@ def run(masterfile_path: str, out_file: str) -> int:
 
 
 def write_blank_dictionary(mf: Masterfile, mapping: dict[str, set[str]], output: TextIO) -> None:
+    """
+    Write component,short_name rows: components in settings order, values in
+    the settings' ordering for that component, then alphabetically.
+    """
+    writer = csv.writer(output, lineterminator=LINE_ENDING)
+    writer.writerow(["component", "short_name"])
     for component in mf.components:
-        output.writelines(f"{component},{val}\r\n" for val in mapping[component])
+        order = column_sort_dict(mf.settings.orderings.get(component, ()))
+        values = sorted(mapping[component], key=lambda v: (order.get(v, math.inf), v))
+        writer.writerows([component, value] for value in values)
 
 
 def column_components(mf: Masterfile) -> dict[str, set[str]]:
     """
-    Given a masterfile, break down all of the columns into {component: labels}
-    mappings.
+    Break every data column into its parts: {component: set of values}.
+    Columns without one part per component are skipped with a warning.
     """
     mapping: defaultdict[str, set[str]] = defaultdict(set)
     for col in mf.data_columns:
         parts = col.split("_")
-        for index, component in enumerate(mf.components):
-            mapping[component].add(parts[index])
+        if len(parts) != len(mf.components):
+            logger.warning("skipping %s: it doesn't have one part per component", col)
+            continue
+        for component, part in zip(mf.components, parts, strict=True):
+            mapping[component].add(part)
     return mapping
