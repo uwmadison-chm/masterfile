@@ -67,3 +67,52 @@ class TestSettings:
     )
     def test_invalid_values(self, tmp_path, text):
         assert isinstance(problem(tmp_path, text), errors.SettingsError)
+
+    def test_toml(self, tmp_path):
+        (tmp_path / "settings.toml").write_text(
+            'index_column = "id"\ncomponents = ["a", "b"]\n[orderings]\nb = ["y", "x"]\n'
+        )
+        s = Settings.find(tmp_path)
+        assert s.index_column == "id"
+        assert s.ordering_list == [(), ("y", "x")]
+
+    def test_json(self, tmp_path):
+        (tmp_path / "settings.json").write_text('{"index_column": "id", "components": ["a"]}')
+        assert Settings.find(tmp_path).components == ("a",)
+
+    def test_yaml_extension(self, tmp_path):
+        (tmp_path / "settings.yaml").write_text("index_column: id\ncomponents: [a]\n")
+        assert Settings.find(tmp_path).index_column == "id"
+
+    def test_invalid_toml(self, tmp_path):
+        (tmp_path / "settings.toml").write_text('index_column = "id\n')
+        with pytest.raises(errors.LoadError) as info:
+            Settings.find(tmp_path)
+        assert isinstance(info.value.problems[0], errors.TOMLError)
+
+    def test_invalid_json_reports_line(self, tmp_path):
+        # Missing comma; reported on line 3 on every Python version.
+        (tmp_path / "settings.json").write_text('{\n"index_column": "id"\n"components": ["a"]}')
+        with pytest.raises(errors.LoadError) as info:
+            Settings.find(tmp_path)
+        (p,) = info.value.problems
+        assert isinstance(p, errors.JSONError)
+        assert p.locations[0].line_number == 3
+
+    def test_unknown_key_in_toml(self, tmp_path):
+        (tmp_path / "settings.toml").write_text('index_column = "id"\ncomponents = ["a"]\nx = 1\n')
+        with pytest.raises(errors.LoadError):
+            Settings.find(tmp_path)
+
+    def test_none_found(self, tmp_path):
+        with pytest.raises(errors.LoadError) as info:
+            Settings.find(tmp_path)
+        assert "no settings file found" in info.value.problems[0].message
+
+    def test_more_than_one(self, tmp_path):
+        (tmp_path / "settings.yml").write_text("index_column: id\ncomponents: [a]\n")
+        (tmp_path / "settings.json").write_text('{"index_column": "id", "components": ["a"]}')
+        with pytest.raises(errors.LoadError) as info:
+            Settings.find(tmp_path)
+        (p,) = info.value.problems
+        assert len(p.locations) == 2

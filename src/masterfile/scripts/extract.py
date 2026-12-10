@@ -11,7 +11,7 @@ and extracts and formats the data to masterfile format.
 
 Extraction is done based on column header format: we'll extract the index
 column, as well as any columns with enough underscores to make up all the
-parts of settings.yml's "components" entry.
+parts of the settings file's "components" entry.
 
 If there's a "comments" or "description" row in your data, you can skip it
 with the --skip option. Additionally, rows with blank index_column will
@@ -23,20 +23,19 @@ from __future__ import annotations
 import argparse
 import logging
 import re
-from pathlib import Path
 
 import pandas as pd
 
 from masterfile.masterfile import LINE_ENDING
 from masterfile.scripts._common import file_or_stdout
-from masterfile.settings import SETTINGS_FILENAME, Settings
+from masterfile.settings import Settings
 
 logger = logging.getLogger(__name__)
 
 
 def main(args: argparse.Namespace) -> int:
     df = pd.read_csv(args.csv_file, dtype=str, na_filter=False)
-    settings = Settings.from_file(Path(args.masterfile_path) / SETTINGS_FILENAME)
+    settings = Settings.find(args.masterfile_path)
     extract_index_col = args.index_column
     if extract_index_col is None or extract_index_col.strip() == "":
         extract_index_col = settings.index_column

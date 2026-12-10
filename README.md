@@ -30,26 +30,37 @@
     masterfile validate masterfile_path [file [file ...]]
 
 
-## Draft API usage example
+## Settings
+
+Each masterfile directory needs exactly one settings file: `settings.yml` (or `settings.yaml`), `settings.toml`, or `settings.json`. If there's more than one, masterfile stops with an error. All formats take the same keys:
+
+```yaml
+index_column: ppt_id
+components: [modality, timepoint, measure, variable]
+orderings:            # optional: preferred order of values per component
+  timepoint: [pre, post]
+```
+
+```toml
+index_column = "ppt_id"
+components = ["modality", "timepoint", "measure", "variable"]
+
+[orderings]
+timepoint = ["pre", "post"]
+```
+
+## Python usage
 
 ```python
 import masterfile
 
-# Load all of the .csv files from /path, and the dictionary files in
-# /path/dictionaries. Takes settings info from a 'settings.json' file in
-# /path.
-# joins the .csv files on 'participant_id', which will be used as the index
-# There will be warnings if the data look bad in some way
+# Reads the settings file, every .csv in /path, and the dictionary in
+# /path/dictionary.
 mf = masterfile.load("/path")
-# Get the pandas dataframe associated
-df = mf.dataframe  # aliased as mf.df
 
-# All the variable stuff is less important, people can go look in data dicts
-# So we'll write that stuff later.
-v = mf.lookup("sr_t1_panas_pa")
-v.contacts  # list_of_names
-v.measure.contact  # Someone
-v.modality  # Component("self-report")
+# All data files joined on the index column. Raises masterfile.errors.LoadError
+# if there are unreadable files, duplicate IDs, or duplicate columns.
+df = mf.dataframe
 ```
 
 ## CSV file format
@@ -64,18 +75,18 @@ Basically, you want Excel-for-Windows-style CSV files with no UTF-8 signature.
 * Has AT LEAST two columns: component, short_name
 * Those are the indexes
 * There shouldn't be any repeats in the index
-* The settings.json file should contain a "components" thing that says what should exist in the component column
+* The settings file's `components` list says what should exist in the component column
 * Things with blank component are ignored (TODO: Maybe?)
 
 
-## Exclusion files
+## Exclusion files (not implemented yet)
 
 * CSV format
 * Live in exclusions/
 * One row per ppt, one column per value
 * Has index column, same as data file
 * Blanks mean "Use this value," nonblanks mean "exclude this value"
-* Things in the cells may be codes; these codes may be defined in settings.json
+* Things in the cells may be codes; these codes may be defined in the settings file
 * If data is excluded for more than one reason, separate codes with ","
 * Not all rows / columns in masterfiles need to be included in exclusion files. Missing rows / columns are treated like blank values.
 
