@@ -28,9 +28,8 @@ fmt:
 typecheck:
     uv run ty check
 
-# Everything CI runs (ty is advisory until #32 lands)
-check: lint test
-    -uv run ty check
+# Everything CI runs
+check: lint typecheck test
 
 # Build sdist and wheel into dist/
 build:

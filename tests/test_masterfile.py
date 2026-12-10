@@ -1,77 +1,119 @@
-#!/usr/bin/env python
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
+from pathlib import Path
 
-from masterfile import masterfile
+import pytest
+
+from masterfile import errors, masterfile
+from masterfile.masterfile import DataFile, Masterfile
+from masterfile.settings import Settings
+
+SETTINGS = Settings(index_columns=("ppt_id",), components=("a", "b"))
+
+
+def write(path: Path, text: str) -> str:
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+class TestDataFile:
+    def test_loads_good_file(self, good_csvs):
+        df = DataFile.load(good_csvs[0], SETTINGS)
+        assert not df.errors
+        assert df.raw is not None
+        assert df.data is not None
+        assert df.data.index.name == "ppt_id"
+        assert df.header[0] == "ppt_id"
+
+    def test_missing_file_is_read_error(self, tmp_path):
+        df = DataFile.load(str(tmp_path / "bogus.csv"), SETTINGS)
+        assert df.raw is None
+        assert df.data is None
+        assert [type(e) for e in df.errors] == [errors.FileReadError]
+
+    def test_empty_file_is_read_error(self, tmp_path):
+        df = DataFile.load(write(tmp_path / "empty.csv", ""), SETTINGS)
+        assert [type(e) for e in df.errors] == [errors.FileReadError]
+
+    def test_missing_index_column(self, tmp_path):
+        df = DataFile.load(write(tmp_path / "f.csv", "id,a_b\n1,2\n"), SETTINGS)
+        assert df.raw is not None
+        assert df.data is None
+        assert [type(e) for e in df.errors] == [errors.IndexNotFoundError]
+
+    def test_keeps_duplicate_headers(self, tmp_path):
+        df = DataFile.load(write(tmp_path / "f.csv", "ppt_id,a_b,a_b\n1,2,3\n"), SETTINGS)
+        assert df.header == ["ppt_id", "a_b", "a_b"]
+
+    def test_values_stay_strings(self, tmp_path):
+        df = DataFile.load(write(tmp_path / "f.csv", "ppt_id,a_b\n007,NA\n"), SETTINGS)
+        assert df.data is not None
+        assert df.data.index.tolist() == ["007"]
+        assert df.data["a_b"].tolist() == ["NA"]
 
 
 class TestMasterfile:
-    def test_masterfile_loads_unprocessed_files(self, good_csvs):
-        mf = masterfile.Masterfile(index_column="ppt_id", components=[])
-        mf._candidate_data_files = good_csvs
-        mf._read_unprocessed_data_files()
-        assert not mf.errors
-        assert len(mf._unprocessed_dataframes) == len(good_csvs)
+    def test_loads_settings(self, good_mf):
+        assert good_mf.index_column == "ppt_id"
+        assert len(good_mf.components) == 4
+        assert good_mf.settings.orderings["variable"] == ("var2", "sum", "var1")
 
-    def test_read_unprocessed_errors_on_missing_files(self):
-        mf = masterfile.Masterfile(index_column="ppt_id", components=[])
-        mf._candidate_data_files = ["bogus.csv"]
-        mf._read_unprocessed_data_files()
-        assert len(mf.errors) == 1
+    def test_loads_every_csv(self, good_mf, good_csvs):
+        assert sorted(f.path for f in good_mf.files) == sorted(good_csvs)
+        assert len(good_mf.dataframes) == len(good_csvs)
+        assert not good_mf.errors
 
-    def test_process_dataframes_sets_index(self, good_csvs):
-        mf = masterfile.Masterfile(index_column="ppt_id", components=[])
-        mf._candidate_data_files = good_csvs
-        mf._read_unprocessed_data_files()
-        mf._process_dataframes()
-        assert not mf.errors
-        assert len(mf._dataframes) == len(good_csvs)
-        for df in mf._dataframes:
-            assert df.index.name == mf.index_column
+    def test_loads_dictionary(self, good_mf):
+        assert good_mf.dictionary is not None
+        assert ("measure", "foo") in good_mf.dictionary
 
-    def test_process_dataframes_errors_on_missing_column(self, good_csvs):
-        mf = masterfile.Masterfile(index_column="missing", components=[])
-        mf._candidate_data_files = good_csvs
-        mf._read_unprocessed_data_files()
-        mf._process_dataframes()
-        assert len(mf.errors) == len(good_csvs)
-        assert len(mf._dataframes) == 0
-        assert len(mf._unprocessed_dataframes) == len(good_csvs)
+    def test_without_dictionary(self, good_path):
+        assert Masterfile.load(good_path, with_dictionary=False).dictionary is None
 
-    def test_loading_settings_file_works(self, good_path):
-        mf = masterfile.Masterfile.load_path(good_path)
-        assert mf.index_column == "ppt_id"
-        assert len(mf.components) == 4
+    def test_extra_files(self, good_path, problems_path):
+        extra = str(Path(problems_path) / "bar.csv")
+        mf = Masterfile.load(good_path, extra_files=[extra])
+        assert mf.files[-1].path == extra
 
-    def test_loading_fails_for_bad_path(self, example_path):
-        mf = masterfile.Masterfile.load_path(example_path)
-        assert len(mf.errors) == 1
+    def test_missing_extra_file_does_not_crash(self, good_path):
+        mf = Masterfile.load(good_path, extra_files=["nope.csv"])
+        assert [type(e) for e in mf.errors] == [errors.FileReadError]
+        assert len(mf.dataframe) > 0
 
-    def test_loading_from_path(self, good_path, good_csvs):
-        mf = masterfile.Masterfile.load_path(good_path)
-        assert mf.index_column == "ppt_id"
-        assert len(mf._dataframes) == len(good_csvs)
+    def test_missing_settings_raises(self, example_path):
+        with pytest.raises(errors.LoadError) as info:
+            Masterfile.load(example_path)
+        assert isinstance(info.value.problems[0], errors.FileReadError)
 
-    def test_loaded_dataframe_has_proper_index_name(self, good_path):
-        mf = masterfile.Masterfile.load_path(good_path)
-        assert mf.df.index.name == mf.index_column
+    def test_joined_dataframe_index(self, good_mf):
+        assert good_mf.df.index.name == good_mf.index_column
 
-    def test_load_and_annotate(self, good_path):
-        mf = masterfile.Masterfile.load_and_annotate(good_path)
-        assert mf.dictionary is not None
-        assert mf.df.sr_t1_foo_var1.contact["measure_foo"] == "Jordan"
+    def test_no_data_files_gives_empty_frame(self, tmp_path):
+        write(tmp_path / "settings.yml", "index_column: ppt_id\ncomponents: [a, b]\n")
+        mf = Masterfile.load(tmp_path)
+        assert mf.dataframe.empty
+        assert mf.dataframe.index.name == "ppt_id"
 
     def test_module_level_load(self, good_path):
         mf = masterfile.load(good_path)
         assert mf.dictionary is not None
-        assert mf.df.sr_t1_foo_var1.contact["measure_foo"] == "Jordan"
 
-    def test_orderings(self, good_path):
-        mf = masterfile.load(good_path)
-        assert "variable" in mf.orderings
-        assert mf.ordering_list[-1] == ["var2", "sum", "var1"]
+    def test_column_components(self, good_mf):
+        assert good_mf.column_components("sr_t1_foo_var1") == [
+            ("modality", "sr"),
+            ("timepoint", "t1"),
+            ("measure", "foo"),
+            ("variable", "var1"),
+        ]
+        assert good_mf.column_components("ppt_id") == []
+
+
+class TestColumnSorter:
+    def test_orderings_then_alphabetical(self):
+        key = masterfile.make_column_sorter([["t2", "t1"], []])
+        cols = ["t1_b", "t3_a", "t2_z", "t1_a"]
+        assert sorted(cols, key=key) == ["t2_z", "t1_a", "t1_b", "t3_a"]

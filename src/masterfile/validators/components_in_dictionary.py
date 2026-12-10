@@ -1,44 +1,38 @@
-#!/usr/bin/env python
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
+from __future__ import annotations
 
-import logging
+from typing import TYPE_CHECKING
 
 from masterfile import errors
 
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+if TYPE_CHECKING:
+    from masterfile.masterfile import Masterfile
 
 
-def validate(mf):
-    logger.debug("validators.components_in_dictionary:validate()")
+def validate(mf: Masterfile) -> list[errors.Error]:
+    """Report component values in data column names that aren't in the dictionary."""
     if mf.dictionary is None:
-        logger.warning("dictionary is None, can't check")
         return []
-    errs = _mf_components_not_in_dictionary(mf)
-    logger.debug(f"found {len(errs)} errors")
-    return errs
-
-
-def _mf_components_not_in_dictionary(mf):
-    errs = []
-    for f, df in zip(mf._candidate_data_files, mf._dataframes):
-        for i, col in enumerate(df.columns):
-            # Note: This returns an empty list for the index, so we don't
-            # need to check for it explicitly
-            for component, value in mf.column_components(col):
-                logger.debug(f"looking for {component} {value}")
+    problems: list[errors.Error] = []
+    for data_file in mf.files:
+        for i, column in enumerate(data_file.header):
+            # column_components is empty for the index column and for
+            # misformatted columns, which column_format reports.
+            for component, value in mf.column_components(column):
                 if (component, value) not in mf.dictionary:
-                    errs.append(
+                    problems.append(
                         errors.ComponentNotInDictionaryError(
                             message=f"{component} {value} not found in dictionary",
-                            locations=[errors.Location.smart_create(filename=f, column_index=i)],
+                            locations=[
+                                errors.Location.smart_create(
+                                    filename=data_file.path, column_index=i
+                                )
+                            ],
                         )
                     )
-    return errs
+    return problems

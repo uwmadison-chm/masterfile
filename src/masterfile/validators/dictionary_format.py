@@ -1,27 +1,19 @@
-#!/usr/bin/env python
-
-# Part of the masterfile package: https://github.com/njvack/masterfile
+# Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
+from __future__ import annotations
 
-import logging
+from typing import TYPE_CHECKING
 
-from masterfile.dictionary import Dictionary
-
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+if TYPE_CHECKING:
+    from masterfile.errors import Error
+    from masterfile.masterfile import Masterfile
 
 
-def validate(mf):
-    logger.debug("validators.dictionary_format:validate()")
-    data_dict = Dictionary.load_for_masterfile(mf)
-    if data_dict is None:
-        logger.debug("data_dict is None, can't validate")
+def validate(mf: Masterfile) -> list[Error]:
+    if mf.dictionary is None:
         return []
-    errlist = list(data_dict.error_list)
-    logger.debug(f"found {len(errlist)} errors")
-    return errlist
+    return list(mf.dictionary.error_list)

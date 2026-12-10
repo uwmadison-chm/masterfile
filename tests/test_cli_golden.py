@@ -115,26 +115,28 @@ def test_validate_clean() -> None:
 def test_validate_problems() -> None:
     result = run("validate", "problems")
     assert result.returncode == 1
-    # File discovery order comes from glob() and varies by filesystem, so
-    # compare the set of messages rather than their order.
-    messages = {line for line in result.stdout.decode().splitlines() if not line.startswith(" ")}
-    # Locations aren't checked here: several are currently wrong (#38).
-    assert messages == {
-        "blank index value",
-        "column bad_id has 2 components",
-        "column sr_t1_five_components_bad has 5 components",
-        "column sr_t1_threeComponent has 3 components",
-        "duplicate column dup_t1_one_file",
-        "duplicate column dup_t1_two_files",
-        "duplicate index value 1003",
-        "index column ppt_id not found",
-        "measure one not found in dictionary",
-        "measure two not found in dictionary",
-        "modality dup not found in dictionary",
-        "unable to find dictionary index ['component', 'short_name']",
-        "variable file not found in dictionary",
-        "variable files not found in dictionary",
-    }
+    assert_golden(result.stdout, "problems.validate.txt")
+
+
+def test_validate_missing_settings() -> None:
+    result = run("validate", "good/dictionary")
+    assert result.returncode == 1
+    assert b"can't read settings file" in result.stdout
+
+
+@pytest.mark.parametrize("command", ["join", "create", "pretty"])
+def test_missing_settings_is_an_error_not_a_traceback(command: str) -> None:
+    result = run(command, "good/dictionary", "-")
+    assert result.returncode == 1
+    assert b"can't read settings file" in result.stderr
+    assert b"Traceback" not in result.stderr
+
+
+def test_join_with_no_data_files_writes_header(tmp_path: Path) -> None:
+    (tmp_path / "settings.yml").write_text("index_column: ppt_id\ncomponents: [a, b]\n")
+    result = run("join", str(tmp_path), "-")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == b"ppt_id\r\n"
 
 
 def test_no_subcommand_prints_help() -> None:

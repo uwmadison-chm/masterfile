@@ -36,21 +36,22 @@ class TestExtractMasterfileData:
         assert len(df2) == (len(df) - 2)
 
     def test_sets_index_column(self, df, good_mf):
-        df2 = extract.format_dataframe_for_masterfile(df, good_mf, "id_number", 1)
+        df2 = extract.format_dataframe_for_masterfile(df, good_mf.settings, "id_number", 1)
         assert df2.index.name == good_mf.index_column
 
     def test_filters_rows(self, df, good_mf):
-        df2 = extract.format_dataframe_for_masterfile(df, good_mf, "id_number", 1)
+        df2 = extract.format_dataframe_for_masterfile(df, good_mf.settings, "id_number", 1)
         assert len(df2) == (len(df) - 2)
 
     def test_filters_columns(self, df, good_mf):
-        df2 = extract.format_dataframe_for_masterfile(df, good_mf, "id_number", 1)
+        df2 = extract.format_dataframe_for_masterfile(df, good_mf.settings, "id_number", 1)
         assert len(df2.columns) == (len(df.columns) - 3)
 
     def test_roundtrip_file(self, input_file, good_path, tmpdir):
         outfile = str(tmpdir.join("output.csv"))
         mf.main(["extract", "--index_column=id_number", "--skip=1", good_path, input_file, outfile])
-        out = open(outfile, newline=LINE_ENDING).read()
+        with open(outfile, newline=LINE_ENDING) as f:
+            out = f.read()
         lines = out.split(LINE_ENDING)
         assert len(lines) == 11
         assert lines[-1].strip() == ""

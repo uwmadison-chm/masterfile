@@ -7,18 +7,14 @@
 # Released under MIT licence; see LICENSE at the package root.
 
 
-import logging
-
 from masterfile.validators import components_in_dictionary
-
-components_in_dictionary.logger.setLevel(logging.DEBUG)
 
 
 class TestColumnFormat:
-    def test_no_problems_with_good_data(self, full_good_mf):
-        errs = components_in_dictionary.validate(full_good_mf)
+    def test_no_problems_with_good_data(self, good_mf):
+        errs = components_in_dictionary.validate(good_mf)
         assert not errs
 
-    def test_problems_data(self, full_problems_mf):
-        errs = components_in_dictionary.validate(full_problems_mf)
+    def test_problems_data(self, problems_mf):
+        errs = components_in_dictionary.validate(problems_mf)
         assert errs

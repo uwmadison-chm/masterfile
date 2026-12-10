@@ -4,30 +4,95 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
+"""
+Problems found while loading or validating a masterfile.
 
-import attr
+`Error` and its subclasses are records, not exceptions: loading and
+validation collect them so every problem can be reported at once. A
+`LoadError` exception is raised only when loading can't continue at all,
+such as when settings.yml is missing or invalid.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import ClassVar
 
 from . import formatters
 
 
-@attr.s
+@dataclass(frozen=True)
+class Location:
+    filename: str
+
+    # One-based (no one talks about line number 0)
+    line_number: int | None = None
+
+    # One-based (to be consistent with line_number)
+    column_number: int | None = None
+
+    comment: str | None = None
+
+    @classmethod
+    def smart_create(
+        cls,
+        filename: str,
+        line_number: int | None = None,
+        column_number: int | None = None,
+        row_index: int | None = None,
+        column_index: int | None = None,
+        comment: str | None = None,
+    ) -> Location:
+        """
+        Build a Location from either one-based numbers or zero-based data
+        indexes. row_index counts data rows, so row 0 is on line 2.
+        """
+        if line_number is not None and row_index is not None:
+            raise ValueError("Can't specify both line_number and row_index")
+        if column_number is not None and column_index is not None:
+            raise ValueError("Can't specify both column_number and column_index")
+        if row_index is not None:
+            # One for the header row, one for one-based indexing
+            line_number = row_index + 2
+        if column_index is not None:
+            column_number = column_index + 1
+        return cls(
+            filename=filename,
+            line_number=line_number,
+            column_number=column_number,
+            comment=comment,
+        )
+
+    def format(self, col_as_letters: bool = True) -> str:
+        parts = [self.filename]
+        if self.line_number is not None:
+            parts.append(f" line {self.line_number}")
+        if self.column_number is not None:
+            if col_as_letters:
+                col = formatters.column_number_to_column_id(self.column_number)
+            else:
+                col = str(self.column_number)
+            parts.append(f" column {col}")
+        if self.comment is not None:
+            parts.append(f" ({self.comment})")
+        return "".join(parts)
+
+    def sort_key(self) -> tuple[str, int, int]:
+        return (self.filename, self.line_number or 0, self.column_number or 0)
+
+
+@dataclass
 class Error:
-    locations = attr.ib()
+    locations: Sequence[Location]
+    message: str
+    root_exception: BaseException | None = field(default=None, compare=False)
 
-    message = attr.ib()
-
-    root_exception = attr.ib(default=None)
-
-    code = None
+    code: ClassVar[str] = "E0"
 
     @property
-    def sorted_locations(self):
-        def location_key(loc):
-            if not hasattr(loc, "filename"):
-                return [loc, None, None]
-            return [loc.filename, loc.line_number, loc.column_number]
-
-        return sorted(self.locations, key=location_key)
+    def sorted_locations(self) -> list[Location]:
+        return sorted(self.locations, key=Location.sort_key)
 
 
 class ColumnError(Error):
@@ -46,19 +111,19 @@ class ComponentNotInDictionaryError(ColumnError):
     code = "E103"
 
 
-class IndexError(Error):
+class IndexColumnError(Error):
     code = "E2"
 
 
-class IndexNotFoundError(IndexError):
+class IndexNotFoundError(IndexColumnError):
     code = "E201"
 
 
-class DuplicateIndexValueError(IndexError):
+class DuplicateIndexValueError(IndexColumnError):
     code = "E202"
 
 
-class MissingIndexValueError(IndexError):
+class MissingIndexValueError(IndexColumnError):
     code = "E203"
 
 
@@ -74,91 +139,21 @@ class SettingsError(Error):
     code = "E8"
 
 
-# No longer used, artifact of when settings were in JSON
-class JSONError(SettingsError):
-    code = "E801"
-
-
 class YAMLError(SettingsError):
     code = "E802"
 
 
-class IOError(Error):
+class FileError(Error):
     code = "E9"
 
 
-class FileReadError(IOError):
+class FileReadError(FileError):
     code = "E901"
 
 
-@attr.s
-class Location:
-    """ """
+class LoadError(Exception):
+    """Raised when a masterfile can't be loaded at all."""
 
-    # There's always a filename...
-    filename = attr.ib()
-
-    # Optional. One-based (no one talks about line number 0)
-    line_number = attr.ib(default=None)
-
-    # Optional. One-based (to be consistent with line_number)
-    column_number = attr.ib(default=None)
-
-    comment = attr.ib(default=None)
-
-    @classmethod
-    def smart_create(
-        klass,
-        filename,
-        line_number=None,
-        column_number=None,
-        row_index=None,
-        column_index=None,
-        comment=None,
-    ):
-        if line_number is not None and row_index is not None:
-            raise AttributeError("Can't specify both line_number and row_index")
-
-        if column_number is not None and column_index is not None:
-            raise AttributeError("Can't specify both column_number and column_index")
-
-        if row_index is not None:
-            # One for the header row, one for one-based indexing
-            line_number = row_index + 2
-
-        if column_index is not None:
-            column_number = column_index + 1
-
-        return klass(
-            filename=filename, line_number=line_number, column_number=column_number, comment=comment
-        )
-
-    def format(self, col_as_letters=True):
-        return "".join(
-            [
-                self._format_filename(),
-                self._format_line_number(),
-                self._format_column_number(col_as_letters),
-                self._format_comment(),
-            ]
-        )
-
-    def _format_filename(self):
-        return self.filename
-
-    def _format_line_number(self):
-        if self.line_number is None:
-            return ""
-        return f" line {self.line_number}"
-
-    def _format_column_number(self, col_as_letters):
-        if self.column_number is None:
-            return ""
-        if col_as_letters:
-            return f" column {formatters.column_number_to_column_id(self.column_number)}"
-        return f" column {self.column_number}"
-
-    def _format_comment(self):
-        if self.comment is None:
-            return ""
-        return f" ({self.comment})"
+    def __init__(self, problems: Sequence[Error]) -> None:
+        self.problems = list(problems)
+        super().__init__("; ".join(p.message for p in self.problems))

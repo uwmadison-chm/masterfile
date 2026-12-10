@@ -22,11 +22,16 @@ class TestFormatters:
         assert column_number_to_column_id(704) == "AAB"
 
     def test_column_number_to_column_id_bad_inputs(self):
-        with pytest.raises(AttributeError):
-            column_number_to_column_id("A")
-        with pytest.raises(AttributeError):
-            column_number_to_column_id(1.1)
-        with pytest.raises(AttributeError):
+        with pytest.raises(TypeError):
+            column_number_to_column_id("A")  # ty: ignore[invalid-argument-type]
+        with pytest.raises(TypeError):
+            column_number_to_column_id(1.1)  # ty: ignore[invalid-argument-type]
+        with pytest.raises(ValueError):
             column_number_to_column_id(-1)
-        with pytest.raises(AttributeError):
+        with pytest.raises(ValueError):
             column_number_to_column_id(0)
+
+    def test_column_number_to_column_id_accepts_numpy_ints(self):
+        import numpy as np
+
+        assert column_number_to_column_id(np.int64(27))  # ty: ignore[invalid-argument-type] == "AA"

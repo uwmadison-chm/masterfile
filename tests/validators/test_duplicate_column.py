@@ -21,7 +21,7 @@ class TestDuplicateColumn:
 
     def test_map_column_locations_finds_index_dupe_others_not(self, good_mf):
         cmap = duplicate_column._map_column_locations(good_mf)
-        assert len(cmap[good_mf.index_column]) == len(good_mf._candidate_data_files)
+        assert len(cmap[good_mf.index_column]) == len(good_mf.files)
         del cmap[good_mf.index_column]
         for locations in cmap.values():
             assert len(locations) == 1

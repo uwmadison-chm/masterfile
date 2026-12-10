@@ -11,12 +11,7 @@ from os import path
 
 import pytest
 
-import masterfile
-
-# EXAMPLE_PATH =
-# GOOD_PATH =
-# GOOD_CSVS = glob(path.join(GOOD_PATH, '*csv'))
-# PROBLEMS_PATH = path.join(EXAMPLE_PATH, 'problems')
+from masterfile.masterfile import Masterfile
 
 
 @pytest.fixture()
@@ -41,34 +36,14 @@ def problems_path(example_path):
 
 @pytest.fixture()
 def good_mf(good_path):
-    return masterfile.masterfile.Masterfile.load_path(good_path)
-
-
-@pytest.fixture()
-def full_good_mf(good_path):
-    return masterfile.load(good_path)
+    return Masterfile.load(good_path)
 
 
 @pytest.fixture()
 def good_dict(good_mf):
-    return masterfile.dictionary.Dictionary.load_for_masterfile(good_mf)
-
-
-@pytest.fixture()
-def good_annotator(good_mf, good_dict):
-    return masterfile.annotator.Annotator(good_mf, good_dict)
-
-
-@pytest.fixture()
-def nosettings_mf(example_path):
-    return masterfile.masterfile.Masterfile.load_path(example_path)
+    return good_mf.dictionary
 
 
 @pytest.fixture()
 def problems_mf(problems_path):
-    return masterfile.masterfile.Masterfile.load_path(problems_path)
-
-
-@pytest.fixture()
-def full_problems_mf(problems_path):
-    return masterfile.load(problems_path)
+    return Masterfile.load(problems_path)

@@ -28,9 +28,9 @@ class TestLocation:
         assert loc.column_number == 1
 
     def test_smart_create_faile_with_conflicting_args(self):
-        with pytest.raises(AttributeError):
+        with pytest.raises(ValueError):
             errors.Location.smart_create("foo", row_index=0, line_number=0)
-        with pytest.raises(AttributeError):
+        with pytest.raises(ValueError):
             errors.Location.smart_create("foo", column_index=0, column_number=0)
 
     def test_smart_create_with_comment(self):
