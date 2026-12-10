@@ -4,6 +4,10 @@
 
 ## Tools to organize, document, and validate the variables of interest in scientific studies
 
+## Installation
+
+    uv tool install masterfile
+
 ## Command line usage
 
 `masterfile --help` will list all the subcommands.
@@ -23,7 +27,7 @@
 
 ### Validate
 
-    asterfile validate masterfile_path [file [file ...]]
+    masterfile validate masterfile_path [file [file ...]]
 
 
 ## Draft API usage example
@@ -120,3 +124,13 @@ masterfile packages some wonderful tools: [schema](https://github.com/halst/sche
 schema is copyright (c) 2012 Vladimir Keleshev, vladimir@keleshev.com
 
 attrs is copyright (c) 2015 Hynek Schlawack
+
+## Development
+
+You need [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
+
+    just sync      # create .venv with dev dependencies
+    just check     # lint, type check, and test (what CI runs)
+    just fmt       # auto-fix lint and formatting
+
+The tests in `tests/test_cli_golden.py` compare command output byte-for-byte with files in `tests/golden/`. If you change output on purpose, run `just update-golden` and commit the diff.
