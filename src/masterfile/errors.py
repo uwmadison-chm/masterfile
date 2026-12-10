@@ -159,6 +159,10 @@ class FileReadError(FileError):
     code = "E901"
 
 
+class OutputError(FileError):
+    code = "E902"
+
+
 class LoadError(Exception):
     """Raised when a masterfile can't be loaded at all."""
 

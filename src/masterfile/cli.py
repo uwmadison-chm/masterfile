@@ -16,7 +16,7 @@ from typing import Annotated
 from cyclopts import App, Parameter
 
 from masterfile import __version__
-from masterfile.errors import LoadError
+from masterfile.errors import LoadError, Location, OutputError
 from masterfile.scripts._common import print_problems
 
 app = App(
@@ -68,9 +68,37 @@ def join(masterfile_path: MasterfilePath, out_file: OutFile) -> int:
 @app.command
 def extract(
     masterfile_path: MasterfilePath,
-    csv_file: Annotated[str, Parameter(help="CSV file to extract from.")],
-    out_file: OutFile,
+    files: Annotated[
+        tuple[str, ...],
+        Parameter(
+            help=(
+                "IN_FILE OUT_FILE, or with --out-dir, one or more input files. "
+                "OUT_FILE can be - for stdout."
+            ),
+            allow_leading_hyphen=True,
+            negative="",
+        ),
+    ],
     *,
+    out_dir: Annotated[
+        str | None,
+        Parameter(
+            name=["--out-dir", "-o"],
+            help="Extract every input file into this directory, keeping file names.",
+        ),
+    ] = None,
+    rename: Annotated[
+        list[tuple[str, str]] | None,
+        Parameter(
+            name="--rename",
+            help=(
+                "PATTERN REPLACEMENT applied to each output name (without .csv) with "
+                "Python re.sub; use \\1 for groups. Repeatable. Needs --out-dir. "
+                "Example: --rename '_scored$' ''"
+            ),
+            negative="",
+        ),
+    ] = None,
     skip: Annotated[
         int, Parameter(name=["--skip", "-s"], help="Skip this many rows after the header.")
     ] = 0,
@@ -83,13 +111,33 @@ def extract(
     ] = None,
 ) -> int:
     """
-    Extract masterfile-formatted columns from a CSV.
+    Extract masterfile-formatted columns from CSV files.
 
     Keeps the ID column and every column with one part per component, and
     drops rows with a blank ID.
+
+    One file: masterfile extract MF in.csv out.csv
+
+    Many files: masterfile extract MF scored/*.csv --out-dir MF --rename '_scored$' ''
     """
     from masterfile.scripts import extract
 
+    if out_dir is not None:
+        return extract.run_many(masterfile_path, files, out_dir, rename or [], index_column, skip)
+    if rename:
+        raise LoadError(
+            [OutputError(locations=[Location("--rename")], message="--rename needs --out-dir")]
+        )
+    if len(files) != 2:
+        raise LoadError(
+            [
+                OutputError(
+                    locations=[Location(" ".join(files) or "(none)")],
+                    message="give IN_FILE OUT_FILE, or use --out-dir for several input files",
+                )
+            ]
+        )
+    csv_file, out_file = files
     return extract.run(masterfile_path, csv_file, out_file, index_column, skip)
 
 
