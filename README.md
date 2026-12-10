@@ -12,32 +12,39 @@
 
 `masterfile --help` lists the subcommands, and `masterfile COMMAND --help` shows each one's options. Put `-v` before or after the command for debug output. `python -m masterfile` works too.
 
+Like git, every command works on the masterfile containing the current directory: the nearest directory at or above it that has a settings file. To work on another one, use `-C DIR`, which runs as if you'd started in `DIR` (relative paths you pass are then resolved from `DIR`, as with `git -C`).
+
 ### Create
 
-    masterfile create masterfile_path out_file
+    masterfile create [out_file]
+
+### Pretty
+
+    masterfile pretty [--no-condense] [out_file]
 
 ### Join
 
-    masterfile join masterfile_path out_file
+    masterfile join [out_file]
+
+`out_file` defaults to stdout for `create`, `pretty`, and `join`.
 
 ### Extract
 
     masterfile extract [-s|--skip ROWS] [--index-column COL]
-                       masterfile_path csv_file out_file
+                       [-o|--out-dir DIR] [--rename PATTERN REPLACEMENT ...]
+                       csv_file [csv_file ...]
 
-    masterfile extract [-s|--skip ROWS] [--index-column COL]
-                       --out-dir DIR [--rename PATTERN REPLACEMENT ...]
-                       masterfile_path csv_file [csv_file ...]
+Extract writes each input into the masterfile directory (or `--out-dir DIR`) under the same file name. `--rename` applies a Python regular expression substitution (`re.sub`) to each output name without its `.csv`; repeat it to apply several in order. For example, from inside the masterfile, to turn `../scored/foo_scored.csv` into `foo.csv`:
 
-With `--out-dir`, extract takes any number of input files and writes each one into `DIR` under the same file name. `--rename` applies a Python regular expression substitution (`re.sub`) to each output name without its `.csv`; repeat it to apply several in order. For example, to turn `scored/foo_scored.csv` into `mf/foo.csv`:
+    masterfile extract ../scored/*_scored.csv --rename '_scored$' ''
 
-    masterfile extract mf scored/*_scored.csv --out-dir mf --rename '_scored$' ''
+`-o -` writes a single input to stdout instead.
 
 Every input and output name is checked before anything is written. If any file has a problem, two inputs would get the same output name, or an output would overwrite an input, nothing is written. Running one command for many files is much faster than running it once per file, since most of the time for a single file goes to starting Python.
 
 ### Validate
 
-    masterfile validate masterfile_path [file [file ...]]
+    masterfile validate [file [file ...]]
 
 
 ## Settings

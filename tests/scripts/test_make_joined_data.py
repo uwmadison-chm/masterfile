@@ -19,7 +19,8 @@ class TestMakeJoinedData:
         assert path.exists(str(outfile))
         assert path.getsize(str(outfile)) > 0
 
-    def test_prints_output_on_success_stdout(self, good_path, capsys):
-        mf.main(["join", good_path, "-"])
+    def test_prints_output_on_success_stdout(self, good_path, capsys, monkeypatch):
+        monkeypatch.chdir(good_path)
+        mf.main(["join"])
         out, _err = capsys.readouterr()
         assert len(out) > 0
