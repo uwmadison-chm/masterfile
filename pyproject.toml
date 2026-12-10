@@ -14,6 +14,12 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
@@ -43,7 +49,7 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib"]
-# Surface pandas deprecations and leaked files as failures.
+# Surface deprecations and leaked files as failures.
 filterwarnings = ["error"]
 
 [tool.ruff]
@@ -51,4 +57,15 @@ line-length = 100
 extend-exclude = ["tests/examples"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B"]
+select = [
+    "E", "F", "W", "I", "UP", "B",
+    "C4",    # comprehensions
+    "PIE",
+    "PT",    # pytest style
+    "PTH",   # pathlib over os.path
+    "RUF",
+    "SIM",
+    "FURB",
+]
+# open() is fine; Path.open() everywhere would be churn for its own sake.
+ignore = ["PTH123"]

@@ -1,5 +1,3 @@
-#!/usr/bin/env python
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -26,7 +24,7 @@ class TestFormatters:
             column_number_to_column_id("A")  # ty: ignore[invalid-argument-type]
         with pytest.raises(TypeError):
             column_number_to_column_id(1.1)  # ty: ignore[invalid-argument-type]
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="must be positive"):
             column_number_to_column_id(-1)
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="must be positive"):
             column_number_to_column_id(0)
