@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from .dictionary import Dictionary
-from .errors import Error, FileReadError, IndexNotFoundError, Location
+from .errors import Error, FileReadError, IndexNotFoundError, LoadError, Location
 from .settings import SETTINGS_FILENAME, Settings
 
 logger = logging.getLogger(__name__)
@@ -38,8 +38,9 @@ class DataFile:
     # (including duplicate column names). None if the file couldn't be read.
     raw: pd.DataFrame | None = None
 
-    # raw indexed by the index column, with duplicate-ID rows removed.
-    # None if the file couldn't be read or has no index column.
+    # raw indexed by the index column. None if the file couldn't be read or
+    # has no index column. May contain duplicate or blank IDs; Masterfile
+    # checks for those before joining.
     data: pd.DataFrame | None = None
 
     errors: list[Error] = field(default_factory=list)
@@ -74,14 +75,6 @@ class DataFile:
             return data_file
 
         df = data_file.raw.set_index(index_column)
-        # Drop every row whose ID is duplicated; we can't know which is real.
-        # This silently loses data and will become an error (#36).
-        dupe_mask = df.index.duplicated(keep=False)
-        dupe_count = int(dupe_mask.sum())
-        if dupe_count:
-            logger.warning("%d duplicate index values found in %s", dupe_count, path)
-            logger.warning("Dropping all rows with duplicate values.")
-            df = df[~dupe_mask]
         data_file.data = df
         return data_file
 
@@ -140,9 +133,29 @@ class Masterfile:
 
     @property
     def dataframe(self) -> pd.DataFrame:
+        """
+        All data files joined on the index column.
+
+        Raises errors.LoadError if any file is unreadable or missing the
+        index column, or if there are blank or duplicate IDs or duplicate
+        columns. Joining anyway would silently lose or garble data.
+        """
         if self._joined is None:
+            problems = self.join_problems()
+            if problems:
+                raise LoadError(problems)
             self._joined = self._build_joined_data()
         return self._joined
+
+    def join_problems(self) -> list[Error]:
+        """Problems that make it unsafe to join the data files."""
+        from .validators import duplicate_column, index_column, io
+
+        return [
+            problem
+            for validator in (io, index_column, duplicate_column)
+            for problem in validator.validate(self)
+        ]
 
     @property
     def df(self) -> pd.DataFrame:

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from pathlib import Path
 from typing import TextIO
 
 from masterfile.masterfile import Masterfile
@@ -23,14 +22,15 @@ from masterfile.scripts._common import file_or_stdout
 
 
 def main(args: argparse.Namespace) -> int:
+    # Load before opening the output so a failed load doesn't leave an empty file.
+    mf = Masterfile.load(args.masterfile_path, with_dictionary=False)
+    mapping = column_components(mf)
     with file_or_stdout(args.out_file) as output:
-        print_blank_dictionary(args.masterfile_path, output)
+        write_blank_dictionary(mf, mapping, output)
     return 0
 
 
-def print_blank_dictionary(pathname: str | Path, output: TextIO) -> None:
-    mf = Masterfile.load(pathname, with_dictionary=False)
-    mapping = column_components(mf)
+def write_blank_dictionary(mf: Masterfile, mapping: dict[str, set[str]], output: TextIO) -> None:
     for component in mf.components:
         for val in mapping[component]:
             output.write(f"{component},{val}\r\n")

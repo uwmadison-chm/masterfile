@@ -107,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_subcommand(parser, args)
     except LoadError as e:
         print_problems(e.problems, file=sys.stderr)
+        print("masterfile: no output written; fix the problems above.", file=sys.stderr)
         return 1
 
 

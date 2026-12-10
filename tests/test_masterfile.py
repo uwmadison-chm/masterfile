@@ -79,10 +79,24 @@ class TestMasterfile:
         mf = Masterfile.load(good_path, extra_files=[extra])
         assert mf.files[-1].path == extra
 
-    def test_missing_extra_file_does_not_crash(self, good_path):
+    def test_missing_extra_file_is_recorded(self, good_path):
         mf = Masterfile.load(good_path, extra_files=["nope.csv"])
         assert [type(e) for e in mf.errors] == [errors.FileReadError]
-        assert len(mf.dataframe) > 0
+
+    def test_dataframe_refuses_unsafe_data(self, good_path):
+        mf = Masterfile.load(good_path, extra_files=["nope.csv"])
+        with pytest.raises(errors.LoadError):
+            _ = mf.dataframe
+
+    def test_duplicates_are_kept_for_validation(self, example_path):
+        mf = Masterfile.load(Path(example_path) / "duplicates")
+        f1 = next(f for f in mf.files if f.path.endswith("f1.csv"))
+        assert f1.data is not None
+        assert f1.data.index.tolist() == ["1", "2", "10", "2"]
+        assert [type(p) for p in mf.join_problems()] == [
+            errors.DuplicateIndexValueError,
+            errors.DuplicateColumnError,
+        ]
 
     def test_missing_settings_raises(self, example_path):
         with pytest.raises(errors.LoadError) as info:
