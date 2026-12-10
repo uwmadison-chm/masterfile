@@ -4,6 +4,10 @@
 
 ## Tools to organize, document, and validate the variables of interest in scientific studies
 
+## Installation
+
+    uv tool install masterfile
+
 ## Command line usage
 
 `masterfile --help` will list all the subcommands.
@@ -23,28 +27,29 @@
 
 ### Validate
 
-    asterfile validate masterfile_path [file [file ...]]
+    masterfile validate masterfile_path [file [file ...]]
 
 
 ## Draft API usage example
 
 ```python
 import masterfile
+
 # Load all of the .csv files from /path, and the dictionary files in
 # /path/dictionaries. Takes settings info from a 'settings.json' file in
 # /path.
 # joins the .csv files on 'participant_id', which will be used as the index
 # There will be warnings if the data look bad in some way
-mf = masterfile.load('/path')
+mf = masterfile.load("/path")
 # Get the pandas dataframe associated
 df = mf.dataframe  # aliased as mf.df
 
 # All the variable stuff is less important, people can go look in data dicts
 # So we'll write that stuff later.
-v = mf.lookup('sr_t1_panas_pa')
-v.contacts # list_of_names
+v = mf.lookup("sr_t1_panas_pa")
+v.contacts  # list_of_names
 v.measure.contact  # Someone
-v.modality # Component("self-report")
+v.modality  # Component("self-report")
 ```
 
 ## CSV file format
@@ -119,3 +124,13 @@ masterfile packages some wonderful tools: [schema](https://github.com/halst/sche
 schema is copyright (c) 2012 Vladimir Keleshev, vladimir@keleshev.com
 
 attrs is copyright (c) 2015 Hynek Schlawack
+
+## Development
+
+You need [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
+
+    just sync      # create .venv with dev dependencies
+    just check     # lint, type check, and test (what CI runs)
+    just fmt       # auto-fix lint and formatting
+
+The tests in `tests/test_cli_golden.py` compare command output byte-for-byte with files in `tests/golden/`. If you change output on purpose, run `just update-golden` and commit the diff.

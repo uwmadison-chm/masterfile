@@ -1,0 +1,57 @@
+[project]
+name = "masterfile"
+version = "0.6.2"
+description = "Tools to organize, document, and validate the variables of interest in scientific studies"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Nate Vack", email = "njvack@wisc.edu" }]
+requires-python = ">=3.11"
+keywords = ["science", "research", "data"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = [
+    "attrs>=23.1",
+    # pandas 3 breaks the annotator (#33); lift this cap when it's removed.
+    "pandas>=2.2,<3",
+    "pyyaml>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/uwmadison-chm/masterfile"
+Issues = "https://github.com/uwmadison-chm/masterfile/issues"
+
+[project.scripts]
+masterfile = "masterfile.scripts.masterfile:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.14",
+    "ty>=1.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["tests/examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = [
+    # zip() pairs parallel lists that can be out of sync; fixing that is #38.
+    "B905",
+]

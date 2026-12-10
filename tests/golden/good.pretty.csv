@@ -1,0 +1,17 @@
+item,compoment,value,contact,long_name
+sr_t1_bar_var2,modality,sr,,
+sr_t1_bar_var2,timepoint,t1,,
+sr_t1_bar_var2,measure,bar,Taylor,Bar Measure
+sr_t1_bar_var2,variable,var2,,
+sr_t1_bar_sum,variable,sum,,
+sr_t1_bar_var1,variable,var1,,
+sr_t1_foo_var2,modality,sr,,
+sr_t1_foo_var2,timepoint,t1,,
+sr_t1_foo_var2,measure,foo,Jordan,Foo Measure
+sr_t1_foo_var2,variable,var2,,
+sr_t1_foo_sum,variable,sum,,
+sr_t1_foo_var1,variable,var1,,
+sr_3mo_foo_sum,modality,sr,,
+sr_3mo_foo_sum,timepoint,3mo,,
+sr_3mo_foo_sum,measure,foo,Jordan,Foo Measure
+sr_3mo_foo_sum,variable,sum,,
