@@ -17,12 +17,12 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-from masterfile.masterfile import LINE_ENDING, Masterfile
+from masterfile.masterfile import Masterfile
 
 
 def make_joined_data(masterfile_path: str | Path, output_file: str | Path | TextIO) -> int:
     mf = Masterfile.load(masterfile_path, with_dictionary=False)
-    mf.dataframe.to_csv(output_file, lineterminator=LINE_ENDING)
+    mf.write_csv(output_file)
     return 0
 
 

@@ -18,11 +18,11 @@ class TestDictionary:
 
     def test_missing_directory_is_empty(self, tmp_path):
         d = Dictionary.load(tmp_path / "nope")
-        assert d.dataframe.empty
+        assert len(d) == 0
         assert ("measure", "foo") not in d
 
     def test_dict_dataframe(self, good_dict):
-        assert "contact" in good_dict.df.columns
+        assert "contact" in good_dict.columns
 
     def test_dict_getitem(self, good_dict):
         result = good_dict["measure", "foo"]

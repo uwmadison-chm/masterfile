@@ -12,28 +12,29 @@ This is useful for feeding into Excel and browsing or searching around.
 from __future__ import annotations
 
 import argparse
+import csv
 import logging
-import sys
 from pathlib import Path
-from typing import Any, TextIO
-
-import pandas as pd
+from typing import TextIO
 
 from masterfile.masterfile import Masterfile
+from masterfile.scripts._common import file_or_stdout
 
 logger = logging.getLogger(__name__)
 
+Row = dict[str, str]
 
-def item_row_dict(mf: Masterfile, column: str, component: str, part: str) -> dict[str, Any]:
-    row_dict: dict[str, Any] = {"item": column, "compoment": component, "value": part}
+
+def item_row_dict(mf: Masterfile, column: str, component: str, part: str) -> Row:
+    row: Row = {"item": column, "compoment": component, "value": part}
     if mf.dictionary is not None and (component, part) in mf.dictionary:
-        row_dict.update(mf.dictionary[component, part].to_dict())
+        row.update(mf.dictionary[component, part])
     else:
         logger.warning("%s not found in dictionary", (component, part))
-    return row_dict
+    return row
 
 
-def make_pretty_df(mf: Masterfile, condense: bool = True) -> pd.DataFrame:
+def make_pretty_rows(mf: Masterfile, condense: bool = True) -> list[Row]:
     """
     Make a dictionary-equivalent that lists every single column in the
     masterfile, along with any dictionary metadata that goes with it.
@@ -49,9 +50,8 @@ def make_pretty_df(mf: Masterfile, condense: bool = True) -> pd.DataFrame:
     sr and panas will only be printed for sr_panas_pa and sr_ffmq_observe
     """
     last_seen_most_sig: list[str] | None = None
-    rows: list[dict[str, Any]] = []
-    for col in mf.dataframe.columns:
-        col = str(col)
+    rows: list[Row] = []
+    for col in mf.data_columns:
         col_parts = col.split("_")
         components: tuple[str, ...] = mf.components
         most_sig_parts = col_parts[:-1]
@@ -61,20 +61,24 @@ def make_pretty_df(mf: Masterfile, condense: bool = True) -> pd.DataFrame:
         for part, component in zip(col_parts, components):  # noqa: B905
             rows.append(item_row_dict(mf, col, component, part))
         last_seen_most_sig = most_sig_parts
-    return pd.DataFrame(rows)
+    return rows
 
 
-def write_pretty_dictionary(
-    mf_path: str | Path, output: str | Path | TextIO, condense: bool = True
-) -> int:
+def write_rows(rows: list[Row], output: TextIO) -> None:
+    # Columns in order of first appearance; cells a row lacks are empty.
+    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+    writer = csv.DictWriter(output, fieldnames=fieldnames, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+
+
+def write_pretty_dictionary(mf_path: str | Path, output: str, condense: bool = True) -> int:
     mf = Masterfile.load(mf_path)
-    pretty = make_pretty_df(mf, condense)
-    pretty.to_csv(output, index=False)
+    rows = make_pretty_rows(mf, condense)
+    with file_or_stdout(output) as f:
+        write_rows(rows, f)
     return 0
 
 
 def main(args: argparse.Namespace) -> int:
-    output: str | TextIO = args.out_file
-    if output == "-":
-        output = sys.stdout
-    return write_pretty_dictionary(args.masterfile_path, output, args.condense)
+    return write_pretty_dictionary(args.masterfile_path, args.out_file, args.condense)

@@ -1,3 +1,5 @@
+set shell := ["bash", "-cu"]
+
 # List recipes
 default:
     @just --list
@@ -30,6 +32,11 @@ typecheck:
 
 # Everything CI runs
 check: lint typecheck test
+
+# Time join on a large synthetic masterfile
+bench dir="/tmp/mf-bench":
+    uv run python scripts/make_bench_fixture.py {{ dir }}
+    time uv run masterfile join {{ dir }} {{ dir }}.joined.csv
 
 # Build sdist and wheel into dist/
 build:

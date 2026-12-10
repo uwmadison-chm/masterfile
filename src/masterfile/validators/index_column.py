@@ -23,9 +23,7 @@ def validate(mf: Masterfile) -> list[errors.Error]:
 
 
 def _index_values(data_file: DataFile, index_column: str) -> list[str] | None:
-    if data_file.raw is None or index_column not in data_file.header:
-        return None
-    return [str(v) for v in data_file.raw[index_column]]
+    return data_file.column_values(index_column)
 
 
 def _find_missing_index_columns(mf: Masterfile) -> list[errors.Error]:

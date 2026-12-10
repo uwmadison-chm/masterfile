@@ -23,7 +23,7 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import pandas as pd
+import polars as pl
 
 from . import errors
 
@@ -31,54 +31,45 @@ logger = logging.getLogger(__name__)
 
 INDEX_COLS = ["component", "short_name"]
 
+Key = tuple[str, str]
+
 
 @dataclass
 class Dictionary:
-    # All dictionary files concatenated, indexed by (component, short_name).
-    dataframe: pd.DataFrame = field(default_factory=pd.DataFrame)
+    # Documentation columns across all dictionary files, sorted by name.
+    columns: list[str] = field(default_factory=list)
+
+    # (component, short_name) -> {column: value} for every column in
+    # columns; '' where a file doesn't have that column or the cell is empty.
+    # If a key appears more than once, the first one wins.
+    entries: dict[Key, dict[str, str]] = field(default_factory=dict)
 
     loaded_files: list[str] = field(default_factory=list)
 
     error_list: list[errors.Error] = field(default_factory=list)
 
-    _keys: frozenset[tuple[str, str]] = field(default=frozenset(), init=False, repr=False)
-
-    def __post_init__(self) -> None:
-        if isinstance(self.dataframe.index, pd.MultiIndex):
-            self._keys = frozenset(self.dataframe.index)
-
-    @property
-    def df(self) -> pd.DataFrame:
-        return self.dataframe
-
-    @property
-    def columns(self) -> pd.Index:
-        return self.dataframe.columns
-
-    def __getitem__(self, key: tuple[str, str]) -> pd.Series:
-        return self.dataframe.loc[key]
+    def __getitem__(self, key: Key) -> dict[str, str]:
+        return self.entries[key]
 
     def __contains__(self, key: object) -> bool:
-        return key in self._keys
+        return key in self.entries
+
+    def __len__(self) -> int:
+        return len(self.entries)
 
     @classmethod
     def load(cls, dictionary_path: str | Path) -> Dictionary:
         """Load every *.csv in dictionary_path. Problems go in error_list."""
         from .masterfile import read_csv_no_alterations
 
-        frames: list[pd.DataFrame] = []
+        tables: list[tuple[list[str], pl.DataFrame]] = []
         loaded: list[str] = []
         problems: list[errors.Error] = []
         for path in sorted(Path(dictionary_path).glob("*csv")):
             filename = str(path)
             try:
-                raw = read_csv_no_alterations(path)
-            except (
-                OSError,
-                UnicodeDecodeError,
-                pd.errors.EmptyDataError,
-                pd.errors.ParserError,
-            ) as e:
+                header, rows = read_csv_no_alterations(path)
+            except (OSError, pl.exceptions.PolarsError) as e:
                 problems.append(
                     errors.FileReadError(
                         locations=[errors.Location(filename)],
@@ -87,7 +78,7 @@ class Dictionary:
                     )
                 )
                 continue
-            if not all(col in raw.columns for col in INDEX_COLS):
+            if not all(col in header for col in INDEX_COLS):
                 logger.debug("can't find dictionary index in %s", filename)
                 problems.append(
                     errors.DictionaryIndexNotFoundError(
@@ -96,8 +87,18 @@ class Dictionary:
                     )
                 )
                 continue
-            frames.append(raw.set_index(INDEX_COLS).sort_index(level=INDEX_COLS))
+            tables.append((header, rows))
             loaded.append(filename)
+
+        columns = sorted({c for header, _ in tables for c in header if c not in INDEX_COLS})
+        entries: dict[Key, dict[str, str]] = {}
+        for header, rows in tables:
+            for row in rows.iter_rows():
+                values = {}
+                for name, value in zip(header, row, strict=True):
+                    values.setdefault(name, value or "")
+                key = (values["component"], values["short_name"])
+                if key not in entries:
+                    entries[key] = {c: values.get(c, "") for c in columns}
         logger.debug("loaded dictionary files: %s", loaded)
-        dataframe = pd.concat(frames, sort=True) if frames else pd.DataFrame()
-        return cls(dataframe=dataframe, loaded_files=loaded, error_list=problems)
+        return cls(columns=columns, entries=entries, loaded_files=loaded, error_list=problems)
