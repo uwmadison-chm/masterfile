@@ -80,10 +80,11 @@ def make_parser():
 
 
 def main(argv=None):
-    # Every command writes its own line endings (CRLF for CSV). Without this,
-    # Windows translates each \n on stdout to \r\n, producing \r\r\n (#39).
+    # Every command writes its own line endings (CRLF for CSV). Without
+    # newline="", Windows translates each \n on stdout to \r\n, producing
+    # \r\r\n. Output is UTF-8 everywhere, not the console code page (#39).
     if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(newline="")
+        sys.stdout.reconfigure(newline="", encoding="utf-8")
     parser = make_parser()
     args = parser.parse_args(argv)
 
