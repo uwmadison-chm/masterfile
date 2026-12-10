@@ -70,12 +70,41 @@ def test_join_to_file_matches_stdout(fixture: str, tmp_path: Path) -> None:
     assert out.read_bytes() == (GOLDEN / f"{fixture}.join.csv").read_bytes()
 
 
-@pytest.mark.xfail(strict=True, reason="join must refuse duplicate IDs and columns (#36)")
-def test_join_refuses_duplicates(tmp_path: Path) -> None:
-    out = tmp_path / "joined.csv"
-    result = run("join", "duplicates", str(out))
-    assert result.returncode != 0
+@pytest.mark.parametrize("command", ["join", "create", "pretty"])
+def test_duplicates_are_refused(command: str, tmp_path: Path) -> None:
+    out = tmp_path / "out.csv"
+    result = run(command, "duplicates", str(out))
+    assert result.returncode == 1
     assert not out.exists()
+    assert result.stdout == b""
+    assert_golden(result.stderr, "duplicates.refused.txt")
+
+
+@pytest.mark.parametrize(
+    ("files", "message"),
+    [
+        ({"f.csv": "ppt_id,a_1\n1,x\n,y\n,z\n"}, b"blank index value"),
+        (
+            {"f.csv": "ppt_id,a_1\n1,x\n", "g.csv": "id,a_2\n1,y\n"},
+            b"index column ppt_id not found",
+        ),
+        ({"f.csv": "ppt_id,a_1\n1,x\n", "g.csv": b"\xff\xfe\x00"}, b"can't read"),
+        ({"f.csv": "ppt_id,a_1,a_1\n1,x,y\n"}, b"duplicate column a_1"),
+    ],
+)
+def test_join_refuses_unsafe_data(
+    files: dict[str, str | bytes], message: bytes, tmp_path: Path
+) -> None:
+    (tmp_path / "settings.yml").write_text("index_column: ppt_id\ncomponents: [a, b]\n")
+    for name, content in files.items():
+        if isinstance(content, bytes):
+            (tmp_path / name).write_bytes(content)
+        else:
+            (tmp_path / name).write_text(content)
+    result = run("join", str(tmp_path), "-")
+    assert result.returncode == 1
+    assert result.stdout == b""
+    assert message in result.stderr
 
 
 def test_extract() -> None:

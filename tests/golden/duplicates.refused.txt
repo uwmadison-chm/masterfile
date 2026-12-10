@@ -1,0 +1,7 @@
+duplicate index value 2
+  duplicates/f1.csv line 3
+  duplicates/f1.csv line 5
+duplicate column x_2
+  duplicates/f1.csv column C
+  duplicates/f2.csv column B
+masterfile: no output written; fix the problems above.
