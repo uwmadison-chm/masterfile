@@ -30,21 +30,22 @@
 
 ```python
 import masterfile
+
 # Load all of the .csv files from /path, and the dictionary files in
 # /path/dictionaries. Takes settings info from a 'settings.json' file in
 # /path.
 # joins the .csv files on 'participant_id', which will be used as the index
 # There will be warnings if the data look bad in some way
-mf = masterfile.load('/path')
+mf = masterfile.load("/path")
 # Get the pandas dataframe associated
 df = mf.dataframe  # aliased as mf.df
 
 # All the variable stuff is less important, people can go look in data dicts
 # So we'll write that stuff later.
-v = mf.lookup('sr_t1_panas_pa')
-v.contacts # list_of_names
+v = mf.lookup("sr_t1_panas_pa")
+v.contacts  # list_of_names
 v.measure.contact  # Someone
-v.modality # Component("self-report")
+v.modality  # Component("self-report")
 ```
 
 ## CSV file format

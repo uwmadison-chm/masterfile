@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
@@ -7,29 +6,25 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
-from __future__ import absolute_import
 
 import logging
 from collections import defaultdict
 
 from masterfile import errors
 
-logging.basicConfig(level=logging.DEBUG, format='%(message)s')
+logging.basicConfig(level=logging.DEBUG, format="%(message)s")
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 
 def validate(mf):
-    logger.debug('validators.duplicate_column:validate()')
+    logger.debug("validators.duplicate_column:validate()")
     duplicates = _find_duplicate_columns(mf)
     errlist = [
-        errors.DuplicateColumnError(
-            locations=locations,
-            message='duplicate column {}'.format(col)
-        )
+        errors.DuplicateColumnError(locations=locations, message=f"duplicate column {col}")
         for col, locations in duplicates.items()
     ]
-    logger.debug('found {} errors'.format(len(errlist)))
+    logger.debug(f"found {len(errlist)} errors")
     return errlist
 
 
@@ -48,8 +43,9 @@ def _map_column_locations(mf):
     column_locations = defaultdict(list)
     for f, df in zip(mf._candidate_data_files, mf._unprocessed_dataframes):
         for col_index, col_name in enumerate(df.columns):
-            column_locations[col_name].append(errors.Location.smart_create(
-                filename=f, column_index=col_index))
+            column_locations[col_name].append(
+                errors.Location.smart_create(filename=f, column_index=col_index)
+            )
     return column_locations
 
 

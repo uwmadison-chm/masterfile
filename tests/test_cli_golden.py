@@ -79,7 +79,9 @@ def test_join_refuses_duplicates(tmp_path: Path) -> None:
 
 
 def test_extract() -> None:
-    result = run("extract", "--skip", "1", "--index_column", "id_number", "good", "foo_input.csv", "-")
+    result = run(
+        "extract", "--skip", "1", "--index_column", "id_number", "good", "foo_input.csv", "-"
+    )
     assert result.returncode == 0, result.stderr
     assert_golden(result.stdout, "good.extract.csv")
 
@@ -115,9 +117,7 @@ def test_validate_problems() -> None:
     assert result.returncode == 1
     # File discovery order comes from glob() and varies by filesystem, so
     # compare the set of messages rather than their order.
-    messages = {
-        line for line in result.stdout.decode().splitlines() if not line.startswith(" ")
-    }
+    messages = {line for line in result.stdout.decode().splitlines() if not line.startswith(" ")}
     # Locations aren't checked here: several are currently wrong (#38).
     assert messages == {
         "blank index value",

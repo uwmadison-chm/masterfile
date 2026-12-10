@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -20,8 +18,6 @@ df.t1_ourMeasure.contact
 }
 """
 
-from __future__ import absolute_import, unicode_literals
-
 from collections import defaultdict
 
 import attr
@@ -33,8 +29,7 @@ def annotate_masterfile(mf):
 
 
 @attr.s
-class Annotator(object):
-
+class Annotator:
     masterfile = attr.ib()
 
     dictionary = attr.ib()
@@ -50,7 +45,7 @@ class Annotator(object):
 
     def annotate_dataframe(self, df):
         df._metadata = list(self.dictionary.columns)
-        for series_name, series in df.items():
+        for _series_name, series in df.items():
             self.annotate_series(series)
 
     def make_series_annotations(self, series_name):
@@ -71,7 +66,7 @@ class Annotator(object):
         """
         d = defaultdict(dict)
         for comp, val in self.masterfile.column_components(series_name):
-            label = "{}_{}".format(comp, val)
+            label = f"{comp}_{val}"
             component_annotations = self.dictionary.annotations_for(comp, val)
             for ann_label, ann_value in component_annotations.items():
                 d[ann_label][label] = ann_value

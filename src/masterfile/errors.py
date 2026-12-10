@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -7,15 +5,13 @@
 # Released under MIT licence; see LICENSE at the package root.
 
 
-from __future__ import absolute_import, unicode_literals
-
 import attr
+
 from . import formatters
 
 
 @attr.s
-class Error(object):
-
+class Error:
     locations = attr.ib()
 
     message = attr.ib()
@@ -27,76 +23,78 @@ class Error(object):
     @property
     def sorted_locations(self):
         def location_key(loc):
-            if not hasattr(loc, 'filename'):
+            if not hasattr(loc, "filename"):
                 return [loc, None, None]
             return [loc.filename, loc.line_number, loc.column_number]
+
         return sorted(self.locations, key=location_key)
 
 
 class ColumnError(Error):
-    code = 'E1'
+    code = "E1"
 
 
 class DuplicateColumnError(ColumnError):
-    code = 'E101'
+    code = "E101"
 
 
 class ColumnFormatError(ColumnError):
-    code = 'E102'
+    code = "E102"
 
 
 class ComponentNotInDictionaryError(ColumnError):
-    code = 'E103'
+    code = "E103"
 
 
 class IndexError(Error):
-    code = 'E2'
+    code = "E2"
 
 
 class IndexNotFoundError(IndexError):
-    code = 'E201'
+    code = "E201"
 
 
 class DuplicateIndexValueError(IndexError):
-    code = 'E202'
+    code = "E202"
 
 
 class MissingIndexValueError(IndexError):
-    code = 'E203'
+    code = "E203"
 
 
 class DictionaryError(Error):
-    code = 'E3'
+    code = "E3"
 
 
 class DictionaryIndexNotFoundError(DictionaryError):
-    code = 'E301'
+    code = "E301"
 
 
 class SettingsError(Error):
-    code = 'E8'
+    code = "E8"
+
 
 # No longer used, artifact of when settings were in JSON
 class JSONError(SettingsError):
-    code = 'E801'
+    code = "E801"
 
 
 class YAMLError(SettingsError):
-    code = 'E802'
+    code = "E802"
 
 
 class IOError(Error):
-    code = 'E9'
+    code = "E9"
 
 
 class FileReadError(IOError):
-    code = 'E901'
+    code = "E901"
 
 
 @attr.s
-class Location(object):
-    """
-    """
+class Location:
+    """ """
+
     # There's always a filename...
     filename = attr.ib()
 
@@ -110,20 +108,19 @@ class Location(object):
 
     @classmethod
     def smart_create(
-            klass,
-            filename,
-            line_number=None,
-            column_number=None,
-            row_index=None,
-            column_index=None,
-            comment=None):
-        if (line_number is not None and row_index is not None):
-            raise AttributeError(
-                "Can't specify both line_number and row_index")
+        klass,
+        filename,
+        line_number=None,
+        column_number=None,
+        row_index=None,
+        column_index=None,
+        comment=None,
+    ):
+        if line_number is not None and row_index is not None:
+            raise AttributeError("Can't specify both line_number and row_index")
 
-        if (column_number is not None and column_index is not None):
-            raise AttributeError(
-                "Can't specify both column_number and column_index")
+        if column_number is not None and column_index is not None:
+            raise AttributeError("Can't specify both column_number and column_index")
 
         if row_index is not None:
             # One for the header row, one for one-based indexing
@@ -133,35 +130,35 @@ class Location(object):
             column_number = column_index + 1
 
         return klass(
-            filename=filename,
-            line_number=line_number,
-            column_number=column_number,
-            comment=comment)
+            filename=filename, line_number=line_number, column_number=column_number, comment=comment
+        )
 
     def format(self, col_as_letters=True):
-        return '{}{}{}{}'.format(
-            self._format_filename(),
-            self._format_line_number(),
-            self._format_column_number(col_as_letters),
-            self._format_comment())
+        return "".join(
+            [
+                self._format_filename(),
+                self._format_line_number(),
+                self._format_column_number(col_as_letters),
+                self._format_comment(),
+            ]
+        )
 
     def _format_filename(self):
         return self.filename
 
     def _format_line_number(self):
         if self.line_number is None:
-            return ''
-        return ' line {}'.format(self.line_number)
+            return ""
+        return f" line {self.line_number}"
 
     def _format_column_number(self, col_as_letters):
         if self.column_number is None:
-            return ''
+            return ""
         if col_as_letters:
-            return ' column {}'.format(
-                formatters.column_number_to_column_id(self.column_number))
-        return ' column {}'.format(self.column_number)
+            return f" column {formatters.column_number_to_column_id(self.column_number)}"
+        return f" column {self.column_number}"
 
     def _format_comment(self):
         if self.comment is None:
-            return ''
-        return ' ({})'.format(self.comment)
+            return ""
+        return f" ({self.comment})"

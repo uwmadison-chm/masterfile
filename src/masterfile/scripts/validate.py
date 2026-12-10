@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
@@ -19,15 +18,13 @@ check those files' formats in addition to the ones in the masterfile. This
 lets you validate files before incorporating them into your data.
 """
 
-from __future__ import absolute_import, unicode_literals
-
-from masterfile.masterfile import Masterfile
-from masterfile import validator
-
-import sys
 import logging
+import sys
 
-logging.basicConfig(level=logging.DEBUG, format='%(message)s')
+from masterfile import validator
+from masterfile.masterfile import Masterfile
+
+logging.basicConfig(level=logging.DEBUG, format="%(message)s")
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
@@ -39,8 +36,7 @@ def main(args):
     if args.verbose:
         logger.setLevel(logging.DEBUG)
     logger.debug(args)
-    mf = Masterfile.find_settings_file_and_construct(
-        args.masterfile_path)
+    mf = Masterfile.find_settings_file_and_construct(args.masterfile_path)
     mf._find_candidate_data_files()
     mf._candidate_data_files.extend(args.file)
     mf._read_unprocessed_data_files()
@@ -50,7 +46,7 @@ def main(args):
     for e in errors:
         print(e.message)
         for loc in e.locations:
-            print('  {}'.format(loc.format(True)))
+            print(f"  {loc.format(True)}")
     if errors:
         return ERRORS
     else:
@@ -58,5 +54,5 @@ def main(args):
     return CLEAN
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

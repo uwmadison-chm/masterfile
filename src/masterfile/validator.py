@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -22,12 +20,9 @@ As we do this, we'll keep track of where the data is from, so we can tell
 people where the data are from.
 """
 
-from __future__ import absolute_import, unicode_literals
-
 from itertools import chain
 
 from masterfile import validators
-
 
 VALIDATOR_CHAIN = [
     validators.io,

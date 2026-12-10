@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 # Part of the masterfile package: https://github.com/njvack/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
@@ -7,7 +6,7 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
-""" Re-format the masterfile dictionary to contain every masterfile column
+"""Re-format the masterfile dictionary to contain every masterfile column
 
 Usage: make_pretty_dictionary [options] <masterfile_path> <outfile>
 
@@ -19,29 +18,21 @@ Options:
   -v, --verbose         Display debugging output
 """
 
-from __future__ import absolute_import, unicode_literals
-
+import logging
 import sys
-from itertools import chain
 
 import pandas
 
 import masterfile
-from masterfile.masterfile import LINE_ENDING
 
-import logging
-logging.basicConfig(level=logging.DEBUG, format='%(message)s')
+logging.basicConfig(level=logging.DEBUG, format="%(message)s")
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 
 def item_row_dict(mf, column, component, part):
     dict_df = mf.dictionary.dataframe
-    row_dict = {
-        'item': column,
-        'compoment': component,
-        'value': part
-    }
+    row_dict = {"item": column, "compoment": component, "value": part}
     try:
         dict_entry = dict_df.loc[(component, part)]
         row_dict.update(dict_entry)
@@ -94,10 +85,10 @@ def main(args):
         logger.setLevel(logging.DEBUG)
     logger.debug(args)
     output = args.out_file
-    if output == '-':
+    if output == "-":
         output = sys.stdout
     return write_pretty_dictionary(args.masterfile_path, output, args.condense)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

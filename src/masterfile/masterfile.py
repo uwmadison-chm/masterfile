@@ -1,28 +1,23 @@
-# -*- coding: utf-8 -*-
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
-from __future__ import absolute_import, unicode_literals
 
+import logging
+import math
 from collections import defaultdict
 from glob import glob
-import math
 from os import path
 
 import attr
 import pandas as pd
 import yaml
 
-from . import errors
-from . import dictionary
-from . import annotator
+from . import annotator, dictionary, errors
 
-import logging
-logging.basicConfig(level=logging.DEBUG, format='%(message)s')
+logging.basicConfig(level=logging.DEBUG, format="%(message)s")
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
@@ -35,8 +30,7 @@ LINE_ENDING = "\r\n"
 
 
 @attr.s
-class Masterfile(object):
-
+class Masterfile:
     # The name of the column with participant identifiers.
     # Generally read from settings.yml
     index_column = attr.ib(default=None)
@@ -96,16 +90,12 @@ class Masterfile(object):
 
     @property
     def ordering_list(self):
-        orderings = [
-            self.orderings.get(component, [])
-            for component in self.components
-        ]
+        orderings = [self.orderings.get(component, []) for component in self.components]
         return orderings
 
     @classmethod
     def load_path(klass, root_path):
-        """
-        """
+        """ """
         mf = klass.find_settings_file_and_construct(root_path)
         if not mf.errors:
             mf._find_and_load_files()
@@ -118,16 +108,22 @@ class Masterfile(object):
         try:
             settings = klass._read_settings(settings_file)
             mf = klass(**settings)
-        except IOError as e:
-            mf.errors.append(errors.FileReadError(
-                locations=[errors.Location(settings_file)],
-                message="Can't read settings file",
-                root_exception=e))
+        except OSError as e:
+            mf.errors.append(
+                errors.FileReadError(
+                    locations=[errors.Location(settings_file)],
+                    message="Can't read settings file",
+                    root_exception=e,
+                )
+            )
         except ValueError as e:
-            mf.errors.append(errors.YAMLError(
-                locations=[errors.Location(settings_file)],
-                message="YAML reading error",
-                root_exception=e))
+            mf.errors.append(
+                errors.YAMLError(
+                    locations=[errors.Location(settings_file)],
+                    message="YAML reading error",
+                    root_exception=e,
+                )
+            )
         return mf
 
     @classmethod
@@ -151,16 +147,12 @@ class Masterfile(object):
         load root_path/settings.yml, parse it, and return a dict with its
         contents.
         """
-        data = yaml.safe_load(open(filename, 'r'))
-        data['root_path'] = path.dirname(filename)
+        data = yaml.safe_load(open(filename))
+        data["root_path"] = path.dirname(filename)
         return data
 
     def _build_joined_data(self):
-        joined = pd.concat(
-            self._dataframes,
-            axis='columns',
-            join='outer',
-            sort=False).sort_index()
+        joined = pd.concat(self._dataframes, axis="columns", join="outer", sort=False).sort_index()
         joined.index.name = self.index_column
         column_sort_fx = make_column_sorter(self.ordering_list)
         columns_sorted = sorted(joined.columns, key=column_sort_fx)
@@ -187,20 +179,19 @@ class Masterfile(object):
             df = None
             try:
                 df = read_csv_no_alterations(f)
-            except IOError as e:
-                self.errors.append(errors.FileReadError(
-                    locations=[errors.Location(f)],
-                    message="can't read {}".format(f),
-                    root_exception=e
-                ))
+            except OSError as e:
+                self.errors.append(
+                    errors.FileReadError(
+                        locations=[errors.Location(f)], message=f"can't read {f}", root_exception=e
+                    )
+                )
             self._unprocessed_dataframes.append(df)
 
     def _process_dataframes(self):
         self._dataframes = []
         self._loaded_data_files = []
         self.__joined_data = None
-        for f, udf in zip(
-                self._candidate_data_files, self._unprocessed_dataframes):
+        for f, udf in zip(self._candidate_data_files, self._unprocessed_dataframes):
             try:
                 df = udf.set_index(self.index_column)
                 # Probably the best thing to do here is drop all rows that have
@@ -209,32 +200,26 @@ class Masterfile(object):
                 dupe_index_mask = df.index.duplicated(keep=False)
                 dupe_count = dupe_index_mask.sum()
                 if dupe_index_mask.sum() > 0:
-                    logger.warning(
-                        '{} duplicate index values found in {}'.format(
-                            dupe_count, f)
-                    )
-                    logger.warning(
-                        'Dropping all rows with duplicate values.')
+                    logger.warning(f"{dupe_count} duplicate index values found in {f}")
+                    logger.warning("Dropping all rows with duplicate values.")
                 df = df[~dupe_index_mask]
-                sorted_df = df.sort_values(by=self.index_column, kind='mergesort')
+                sorted_df = df.sort_values(by=self.index_column, kind="mergesort")
                 self._dataframes.append(sorted_df)
             except LookupError as e:
-                self.errors.append(errors.IndexNotFoundError(
-                    locations=[errors.Location(f)],
-                    message="index column {} not found".format(
-                        self.index_column),
-                    root_exception=e
-                ))
+                self.errors.append(
+                    errors.IndexNotFoundError(
+                        locations=[errors.Location(f)],
+                        message=f"index column {self.index_column} not found",
+                        root_exception=e,
+                    )
+                )
 
     def _read_data_csv(self, filename):
-        df = pd.read_csv(
-            filename,
-            index_col=False,
-            dtype={self.index_column: str})
+        df = pd.read_csv(filename, index_col=False, dtype={self.index_column: str})
         return df
 
     def column_components(self, column_name):
-        column_parts = column_name.split('_')
+        column_parts = column_name.split("_")
         if len(column_parts) != len(self.components):
             return []
         return zip(self.components, column_parts)
@@ -255,16 +240,18 @@ def read_csv_no_alterations(csv_file):
     as well. Sigh.
     """
     df = pd.read_csv(csv_file, dtype=str, header=None, na_filter=False)
-    df = df.rename(
-        columns=df.iloc[0], copy=False).iloc[1:].reset_index(drop=True)
+    df = df.rename(columns=df.iloc[0], copy=False).iloc[1:].reset_index(drop=True)
     return df
+
 
 """
 Functions used to sort masterfile columns
 """
 
+
 def infinity():
     return math.inf
+
 
 def column_sort_dict(ordering):
     """
@@ -286,19 +273,13 @@ def make_column_sorter(component_orderings):
     the values in the order you want to see them in the masterfile.
     """
 
-    comp_sort_dicts = [
-        column_sort_dict(ordering)
-        for ordering in component_orderings
-    ]
+    comp_sort_dicts = [column_sort_dict(ordering) for ordering in component_orderings]
 
     def sort_key(column_name):
         components = column_name.split("_")
         component_sorts = [
-            (comp_dict[comp], comp)
-            for comp, comp_dict in zip(components, comp_sort_dicts)
+            (comp_dict[comp], comp) for comp, comp_dict in zip(components, comp_sort_dicts)
         ]
-        return tuple(
-            component_sorts
-        )
+        return tuple(component_sorts)
 
     return sort_key

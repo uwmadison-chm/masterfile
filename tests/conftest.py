@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
@@ -7,8 +6,8 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
-from os import path
 from glob import glob
+from os import path
 
 import pytest
 
@@ -22,22 +21,22 @@ import masterfile
 
 @pytest.fixture()
 def example_path():
-    return path.join(path.dirname(path.abspath(__file__)), 'examples')
+    return path.join(path.dirname(path.abspath(__file__)), "examples")
 
 
 @pytest.fixture()
 def good_path(example_path):
-    return path.join(example_path, 'good')
+    return path.join(example_path, "good")
 
 
 @pytest.fixture()
 def good_csvs(good_path):
-    return glob(path.join(good_path, '*csv'))
+    return glob(path.join(good_path, "*csv"))
 
 
 @pytest.fixture()
 def problems_path(example_path):
-    return path.join(example_path, 'problems')
+    return path.join(example_path, "problems")
 
 
 @pytest.fixture()

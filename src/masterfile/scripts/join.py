@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
@@ -7,20 +6,17 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
-""" Join all masterfile data into a single .csv file
+"""Join all masterfile data into a single .csv file
 
 Useful for processing in languages that don't have easy support for joining
 a bunch of csv files into one.
 """
 
-from __future__ import absolute_import, unicode_literals
-
+import logging
 import sys
 
 import masterfile
 from masterfile.masterfile import LINE_ENDING
-
-import logging
 
 logging.basicConfig(level=logging.DEBUG, format="%(message)s")
 logger = logging.getLogger()

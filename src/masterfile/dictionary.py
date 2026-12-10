@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -36,27 +34,24 @@ Results in masterfile annotation:
 }
 """
 
-from __future__ import absolute_import, unicode_literals
-
-from os import path
+import logging
 from glob import glob
+from os import path
 
+import attr
 import pandas as pd
 
 from . import errors
-import attr
 
-import logging
-logging.basicConfig(level=logging.DEBUG, format='%(message)s')
+logging.basicConfig(level=logging.DEBUG, format="%(message)s")
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-INDEX_COLS = ['component', 'short_name']
+INDEX_COLS = ["component", "short_name"]
 
 
 @attr.s
-class Dictionary(object):
-
+class Dictionary:
     mf = attr.ib()
 
     components = attr.ib()
@@ -98,7 +93,7 @@ class Dictionary(object):
         if mf.root_path is None:
             logger.debug("Trying to load a dictionary with no root_path")
             return None
-        dictionary_path = path.join(mf.root_path, 'dictionary')
+        dictionary_path = path.join(mf.root_path, "dictionary")
         d = klass(mf, mf.components, dictionary_path)
         d._find_candidate_files()
         d._read_unprocessed_dataframes()
@@ -127,23 +122,25 @@ class Dictionary(object):
         return data.dropna().to_dict()
 
     def _find_candidate_files(self):
-        self._candidate_files = glob(path.join(self.dictionary_path, '*csv'))
-        logger.debug(
-            'found dictionary files: {}'.format(self._candidate_files))
+        self._candidate_files = glob(path.join(self.dictionary_path, "*csv"))
+        logger.debug(f"found dictionary files: {self._candidate_files}")
 
     def _read_unprocessed_dataframes(self):
         from masterfile import masterfile
+
         self._unprocessed_dataframes = []
         for f in self._candidate_files:
             df = None
             try:
                 df = masterfile.read_csv_no_alterations(f)
-            except IOError as e:
-                self.error_list.append(errors.FileReadError(
-                    locations=[errors.Location(f)],
-                    message='unable to read dictionary file {}'.format(f),
-                    root_exception=e
-                ))
+            except OSError as e:
+                self.error_list.append(
+                    errors.FileReadError(
+                        locations=[errors.Location(f)],
+                        message=f"unable to read dictionary file {f}",
+                        root_exception=e,
+                    )
+                )
             self._unprocessed_dataframes.append(df)
 
     def _process_dataframes(self):
@@ -154,10 +151,11 @@ class Dictionary(object):
                 self._loaded_dataframes.append(df)
                 self._loaded_files.append(f)
             except LookupError as e:
-                logger.debug("can't find dictionary index in {}".format(f))
-                self.error_list.append(errors.DictionaryIndexNotFoundError(
-                    locations=[f],
-                    message='unable to find dictionary index {}'.format(
-                        INDEX_COLS),
-                    root_exception=e
-                ))
+                logger.debug(f"can't find dictionary index in {f}")
+                self.error_list.append(
+                    errors.DictionaryIndexNotFoundError(
+                        locations=[f],
+                        message=f"unable to find dictionary index {INDEX_COLS}",
+                        root_exception=e,
+                    )
+                )

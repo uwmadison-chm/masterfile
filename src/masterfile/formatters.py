@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -10,8 +8,6 @@
 This package contains functions for pretty-printing data — for example,
 converting column numbers into Excel-like column identifier strings.
 """
-
-from __future__ import absolute_import
 
 import string
 
@@ -30,11 +26,10 @@ def column_number_to_column_id(number):
     Only works for positive integers.
     """
     if not isinstance(number, int) or number <= 0:
-        raise AttributeError(
-            "column_number_to_column_id requires a non-negative int")
+        raise AttributeError("column_number_to_column_id requires a non-negative int")
     digits = string.ascii_uppercase
     parts = []
     while number > 0:
         number, mod = divmod(number - 1, len(digits))
         parts.insert(0, digits[mod])
-    return ''.join(parts)
+    return "".join(parts)
