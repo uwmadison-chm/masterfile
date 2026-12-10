@@ -16,7 +16,7 @@ import pandas as pd
 
 from .dictionary import Dictionary
 from .errors import Error, FileReadError, IndexNotFoundError, LoadError, Location
-from .settings import SETTINGS_FILENAME, Settings
+from .settings import Settings
 
 logger = logging.getLogger(__name__)
 
@@ -97,12 +97,12 @@ class Masterfile:
         """
         Load settings, every *.csv in root_path, and any extra_files.
 
-        Raises errors.LoadError if settings.yml is missing or invalid.
+        Raises errors.LoadError if the settings file is missing or invalid.
         Problems with individual files are recorded on each DataFile and
         reported by the validators.
         """
         root = Path(root_path)
-        settings = Settings.from_file(root / SETTINGS_FILENAME)
+        settings = Settings.find(root)
         paths = [str(p) for p in sorted(root.glob("*csv"))]
         paths.extend(str(p) for p in extra_files)
         mf = cls(

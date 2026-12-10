@@ -150,14 +150,14 @@ def test_validate_problems() -> None:
 def test_validate_missing_settings() -> None:
     result = run("validate", "good/dictionary")
     assert result.returncode == 1
-    assert b"can't read settings file" in result.stdout
+    assert b"no settings file found" in result.stdout
 
 
 @pytest.mark.parametrize("command", ["join", "create", "pretty"])
 def test_missing_settings_is_an_error_not_a_traceback(command: str) -> None:
     result = run(command, "good/dictionary", "-")
     assert result.returncode == 1
-    assert b"can't read settings file" in result.stderr
+    assert b"no settings file found" in result.stderr
     assert b"Traceback" not in result.stderr
 
 
@@ -172,3 +172,39 @@ def test_no_subcommand_prints_help() -> None:
     result = run()
     assert result.returncode == 0
     assert b"usage: masterfile" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        (
+            "settings.toml",
+            'index_column = "ppt_id"\n'
+            'components = ["modality", "timepoint", "measure", "variable"]\n'
+            "[orderings]\n"
+            'variable = ["var2", "sum", "var1"]\n'
+            'timepoint = ["t1", "post"]\n',
+        ),
+        (
+            "settings.json",
+            '{"index_column": "ppt_id",'
+            ' "components": ["modality", "timepoint", "measure", "variable"],'
+            ' "orderings": {"variable": ["var2", "sum", "var1"], "timepoint": ["t1", "post"]}}',
+        ),
+    ],
+)
+def test_join_with_other_settings_formats(name: str, text: str, tmp_path: Path) -> None:
+    for csv in (EXAMPLES / "good").glob("*.csv"):
+        shutil.copy(csv, tmp_path)
+    (tmp_path / name).write_text(text)
+    result = run("join", str(tmp_path), "-")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
+
+
+def test_more_than_one_settings_file_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "settings.yml").write_text("index_column: ppt_id\ncomponents: [a, b]\n")
+    (tmp_path / "settings.toml").write_text('index_column = "ppt_id"\ncomponents = ["a", "b"]\n')
+    result = run("join", str(tmp_path), "-")
+    assert result.returncode == 1
+    assert b"more than one settings file" in result.stderr

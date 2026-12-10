@@ -1,9 +1,14 @@
 """
-Masterfile settings, read from settings.yml in the masterfile directory.
+Masterfile settings, read from a settings file in the masterfile directory.
+
+The file can be YAML (settings.yml or settings.yaml), TOML (settings.toml),
+or JSON (settings.json), with the same keys in each. Exactly one must exist.
 """
 
 from __future__ import annotations
 
+import json
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,9 +16,17 @@ from typing import Any
 
 import yaml
 
-from .errors import FileReadError, LoadError, Location, SettingsError, YAMLError
+from .errors import (
+    FileReadError,
+    JSONError,
+    LoadError,
+    Location,
+    SettingsError,
+    TOMLError,
+    YAMLError,
+)
 
-SETTINGS_FILENAME = "settings.yml"
+SETTINGS_FILENAMES = ("settings.yml", "settings.yaml", "settings.toml", "settings.json")
 
 KNOWN_KEYS = ("index_column", "components", "orderings")
 
@@ -41,7 +54,7 @@ class Settings:
         return [self.orderings.get(component, ()) for component in self.components]
 
     @classmethod
-    def from_dict(cls, data: Any, filename: str = SETTINGS_FILENAME) -> Settings:
+    def from_dict(cls, data: Any, filename: str = "settings") -> Settings:
         """Build Settings from parsed YAML, raising LoadError on any problem."""
 
         def fail(message: str) -> LoadError:
@@ -84,11 +97,42 @@ class Settings:
         )
 
     @classmethod
+    def find(cls, directory: str | Path) -> Settings:
+        """
+        Load the one settings file in directory. Raises LoadError if there
+        are none or more than one.
+        """
+        root = Path(directory)
+        found = [root / name for name in SETTINGS_FILENAMES if (root / name).is_file()]
+        if not found:
+            raise LoadError(
+                [
+                    FileReadError(
+                        locations=[Location(str(root))],
+                        message="no settings file found (looked for "
+                        + ", ".join(SETTINGS_FILENAMES)
+                        + ")",
+                    )
+                ]
+            )
+        if len(found) > 1:
+            raise LoadError(
+                [
+                    SettingsError(
+                        locations=[Location(str(p)) for p in found],
+                        message="more than one settings file; keep exactly one",
+                    )
+                ]
+            )
+        return cls.from_file(found[0])
+
+    @classmethod
     def from_file(cls, path: str | Path) -> Settings:
+        """Load settings from path; the format comes from the file extension."""
+        path = Path(path)
         filename = str(path)
         try:
-            with open(path, encoding="utf-8") as f:
-                data = yaml.safe_load(f)
+            text = path.read_text(encoding="utf-8")
         except OSError as e:
             raise LoadError(
                 [
@@ -99,19 +143,62 @@ class Settings:
                     )
                 ]
             ) from e
-        except yaml.YAMLError as e:
-            mark = getattr(e, "problem_mark", None)
-            location = (
-                Location(filename, line_number=mark.line + 1, comment=f"position {mark.column + 1}")
-                if mark is not None
-                else Location(filename)
-            )
-            problem = getattr(e, "problem", None) or str(e)
-            raise LoadError(
-                [
-                    YAMLError(
-                        locations=[location], message=f"invalid YAML: {problem}", root_exception=e
-                    )
-                ]
-            ) from e
+
+        suffix = path.suffix.lower()
+        if suffix == ".toml":
+            data = _parse_toml(text, filename)
+        elif suffix == ".json":
+            data = _parse_json(text, filename)
+        else:
+            data = _parse_yaml(text, filename)
         return cls.from_dict(data, filename)
+
+
+def _parse_yaml(text: str, filename: str) -> Any:
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        mark = getattr(e, "problem_mark", None)
+        location = (
+            Location(filename, line_number=mark.line + 1, comment=f"position {mark.column + 1}")
+            if mark is not None
+            else Location(filename)
+        )
+        problem = getattr(e, "problem", None) or str(e)
+        raise LoadError(
+            [YAMLError(locations=[location], message=f"invalid YAML: {problem}", root_exception=e)]
+        ) from e
+
+
+def _parse_toml(text: str, filename: str) -> Any:
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        # Python 3.14 adds lineno; older versions only have it in the message.
+        line = getattr(e, "lineno", None)
+        raise LoadError(
+            [
+                TOMLError(
+                    locations=[Location(filename, line_number=line)],
+                    message=f"invalid TOML: {getattr(e, 'msg', e)}",
+                    root_exception=e,
+                )
+            ]
+        ) from e
+
+
+def _parse_json(text: str, filename: str) -> Any:
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        raise LoadError(
+            [
+                JSONError(
+                    locations=[
+                        Location(filename, line_number=e.lineno, comment=f"position {e.colno}")
+                    ],
+                    message=f"invalid JSON: {e.msg}",
+                    root_exception=e,
+                )
+            ]
+        ) from e

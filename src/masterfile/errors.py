@@ -10,7 +10,7 @@ Problems found while loading or validating a masterfile.
 `Error` and its subclasses are records, not exceptions: loading and
 validation collect them so every problem can be reported at once. A
 `LoadError` exception is raised only when loading can't continue at all,
-such as when settings.yml is missing or invalid.
+such as when the settings file is missing or invalid.
 """
 
 from __future__ import annotations
@@ -139,8 +139,16 @@ class SettingsError(Error):
     code = "E8"
 
 
+class JSONError(SettingsError):
+    code = "E801"
+
+
 class YAMLError(SettingsError):
     code = "E802"
+
+
+class TOMLError(SettingsError):
+    code = "E803"
 
 
 class FileError(Error):
