@@ -13,7 +13,6 @@ stdout.
 
 from __future__ import annotations
 
-import argparse
 from collections import defaultdict
 from typing import TextIO
 
@@ -21,11 +20,11 @@ from masterfile.masterfile import Masterfile
 from masterfile.scripts._common import file_or_stdout
 
 
-def main(args: argparse.Namespace) -> int:
+def run(masterfile_path: str, out_file: str) -> int:
     # Load before opening the output so a failed load doesn't leave an empty file.
-    mf = Masterfile.load(args.masterfile_path, with_dictionary=False)
+    mf = Masterfile.load(masterfile_path, with_dictionary=False)
     mapping = column_components(mf)
-    with file_or_stdout(args.out_file) as output:
+    with file_or_stdout(out_file) as output:
         write_blank_dictionary(mf, mapping, output)
     return 0
 

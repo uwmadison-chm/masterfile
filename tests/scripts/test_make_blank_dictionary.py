@@ -8,7 +8,7 @@
 
 from os import path
 
-from masterfile.scripts import masterfile as mf
+from masterfile import cli as mf
 
 
 class TestMakeBlankDictionary:

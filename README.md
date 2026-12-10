@@ -10,7 +10,7 @@
 
 ## Command line usage
 
-`masterfile --help` will list all the subcommands.
+`masterfile --help` lists the subcommands, and `masterfile COMMAND --help` shows each one's options. Put `-v` before or after the command for debug output. `python -m masterfile` works too.
 
 ### Create
 
@@ -22,8 +22,8 @@
 
 ### Extract
 
-    masterfile extract [-s|--skip ROWS] [--index_column COL]
-                          masterfile_path csv_file out_file
+    masterfile extract [-s|--skip ROWS] [--index-column COL]
+                       masterfile_path csv_file out_file
 
 ### Validate
 

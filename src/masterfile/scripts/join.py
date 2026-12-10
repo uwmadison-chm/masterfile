@@ -12,7 +12,6 @@ a bunch of csv files into one.
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 from typing import TextIO
@@ -26,8 +25,6 @@ def make_joined_data(masterfile_path: str | Path, output_file: str | Path | Text
     return 0
 
 
-def main(args: argparse.Namespace) -> int:
-    output: str | TextIO = args.out_file
-    if output == "-":
-        output = sys.stdout
-    return make_joined_data(args.masterfile_path, output)
+def run(masterfile_path: str, out_file: str) -> int:
+    output: str | TextIO = sys.stdout if out_file == "-" else out_file
+    return make_joined_data(masterfile_path, output)

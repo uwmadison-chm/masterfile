@@ -8,8 +8,8 @@
 
 from os import path
 
+from masterfile import cli as mf
 from masterfile.scripts import join
-from masterfile.scripts import masterfile as mf
 
 
 class TestMakeJoinedData:
