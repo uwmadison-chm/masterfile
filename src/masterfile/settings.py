@@ -8,6 +8,7 @@ or JSON (settings.json), with the same keys in each. Exactly one must exist.
 from __future__ import annotations
 
 import json
+import os
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -29,6 +30,32 @@ from .errors import (
 SETTINGS_FILENAMES = ("settings.yml", "settings.yaml", "settings.toml", "settings.json")
 
 KNOWN_KEYS = ("index_column", "components", "orderings")
+
+
+def find_root(start: str | Path = ".") -> Path:
+    """
+    The masterfile directory containing start: the nearest of start and its
+    parents that has a settings file, the way git finds a repository. The
+    result is relative to the current directory when start is, so paths in
+    error messages stay short. Raises LoadError if there is none.
+    """
+    start_path = Path(start)
+    here = start_path.resolve()
+    for candidate in (here, *here.parents):
+        if any((candidate / name).is_file() for name in SETTINGS_FILENAMES):
+            if start_path.is_absolute():
+                return candidate
+            return Path(os.path.relpath(candidate))
+    raise LoadError(
+        [
+            FileReadError(
+                locations=[Location(str(here))],
+                message="not inside a masterfile (no "
+                + ", ".join(SETTINGS_FILENAMES)
+                + " here or in any parent directory); cd into one or use -C DIR",
+            )
+        ]
+    )
 
 
 @dataclass(frozen=True)

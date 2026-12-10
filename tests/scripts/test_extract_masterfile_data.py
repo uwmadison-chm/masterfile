@@ -60,10 +60,11 @@ class TestExtractMasterfileData:
         with pytest.raises(errors.LoadError):
             extract.format_for_masterfile("x.csv", header, rows, good_mf.settings, "id", 0)
 
-    def test_roundtrip_file(self, input_file, good_path, tmpdir):
-        outfile = str(tmpdir.join("output.csv"))
-        mf.main(["extract", "--index_column=id_number", "--skip=1", good_path, input_file, outfile])
-        with open(outfile, newline=LINE_ENDING) as f:
+    def test_roundtrip_file(self, input_file, good_path, tmp_path, monkeypatch):
+        monkeypatch.chdir(good_path)
+        args = ["extract", "--index_column=id_number", "--skip=1", input_file, "-o", str(tmp_path)]
+        assert mf.main(args) == 0
+        with open(tmp_path / "foo_input.csv", newline=LINE_ENDING) as f:
             out = f.read()
         lines = out.split(LINE_ENDING)
         assert len(lines) == 11
@@ -71,8 +72,9 @@ class TestExtractMasterfileData:
         columns = lines[0].split(",")
         assert columns[0] == "ppt_id"
 
-    def test_roundtrip_stdout(self, input_file, good_path, capsys):
-        mf.main(["extract", "--index_column=id_number", "--skip=1", good_path, input_file, "-"])
+    def test_roundtrip_stdout(self, input_file, good_path, capsys, monkeypatch):
+        monkeypatch.chdir(good_path)
+        mf.main(["extract", "--index_column=id_number", "--skip=1", input_file, "-o", "-"])
         out, _err = capsys.readouterr()
         lines = out.split("\r\n")
         assert len(lines) == 11

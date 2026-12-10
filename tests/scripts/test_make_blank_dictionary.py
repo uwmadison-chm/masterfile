@@ -12,13 +12,15 @@ from masterfile import cli as mf
 
 
 class TestMakeBlankDictionary:
-    def test_prints_output_on_success_stdout(self, good_path, capsys):
-        mf.main(["create", good_path, "-"])
+    def test_prints_output_on_success_stdout(self, good_path, capsys, monkeypatch):
+        monkeypatch.chdir(good_path)
+        mf.main(["create"])
         out, err = capsys.readouterr()
         assert len(out) > 0
 
-    def test_prints_output_on_success_outfile(self, good_path, tmpdir):
+    def test_prints_output_on_success_outfile(self, good_path, tmpdir, monkeypatch):
         outfile = str(tmpdir.join("dict.csv"))
-        mf.main(["create", good_path, outfile])
+        monkeypatch.chdir(good_path)
+        mf.main(["create", outfile])
         assert path.exists(str(outfile))
         assert path.getsize(str(outfile)) > 0

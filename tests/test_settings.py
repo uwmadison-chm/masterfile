@@ -4,6 +4,8 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
+from pathlib import Path
+
 import pytest
 
 from masterfile import errors
@@ -116,3 +118,23 @@ class TestSettings:
             Settings.find(tmp_path)
         (p,) = info.value.problems
         assert len(p.locations) == 2
+
+
+def test_find_root_walks_up_to_the_settings_file(tmp_path: Path, monkeypatch) -> None:
+    from masterfile.settings import find_root
+
+    (tmp_path / "settings.toml").write_text('index_column = "id"\ncomponents = ["a"]\n')
+    deep = tmp_path / "x" / "y"
+    deep.mkdir(parents=True)
+    assert find_root(deep) == tmp_path
+    monkeypatch.chdir(deep)
+    assert find_root() == Path("../..")
+    monkeypatch.chdir(tmp_path)
+    assert find_root() == Path(".")
+
+
+def test_find_root_outside_a_masterfile(tmp_path: Path) -> None:
+    from masterfile.settings import find_root
+
+    with pytest.raises(errors.LoadError, match="not inside a masterfile"):
+        find_root(tmp_path)

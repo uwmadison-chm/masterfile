@@ -1,46 +1,46 @@
 index column ppt_id not found
-  problems/bar.csv
+  bar.csv
 duplicate index value 1003
-  problems/foo.csv line 4
-  problems/foo.csv line 5
+  foo.csv line 4
+  foo.csv line 5
 blank index value
-  problems/foo.csv line 6
-  problems/foo.csv line 7
+  foo.csv line 6
+  foo.csv line 7
 duplicate column dup_t1_two_files
-  problems/bar.csv column C
-  problems/foo.csv column F
+  bar.csv column C
+  foo.csv column F
 duplicate column dup_t1_one_file
-  problems/foo.csv column D
-  problems/foo.csv column E
+  foo.csv column D
+  foo.csv column E
 column bad_id has 2 components
-  problems/bar.csv column A
+  bar.csv column A
 column sr_t1_threeComponent has 3 components
-  problems/bar.csv column D
+  bar.csv column D
 column sr_t1_five_components_bad has 5 components
-  problems/bar.csv column E
+  bar.csv column E
 modality dup not found in dictionary
-  problems/bar.csv column C
+  bar.csv column C
 measure two not found in dictionary
-  problems/bar.csv column C
+  bar.csv column C
 variable files not found in dictionary
-  problems/bar.csv column C
+  bar.csv column C
 modality dup not found in dictionary
-  problems/foo.csv column D
+  foo.csv column D
 measure one not found in dictionary
-  problems/foo.csv column D
+  foo.csv column D
 variable file not found in dictionary
-  problems/foo.csv column D
+  foo.csv column D
 modality dup not found in dictionary
-  problems/foo.csv column E
+  foo.csv column E
 measure one not found in dictionary
-  problems/foo.csv column E
+  foo.csv column E
 variable file not found in dictionary
-  problems/foo.csv column E
+  foo.csv column E
 modality dup not found in dictionary
-  problems/foo.csv column F
+  foo.csv column F
 measure two not found in dictionary
-  problems/foo.csv column F
+  foo.csv column F
 variable files not found in dictionary
-  problems/foo.csv column F
+  foo.csv column F
 unable to find dictionary index ['component', 'short_name']
-  problems/dictionary/noindex.csv
+  dictionary/noindex.csv

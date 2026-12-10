@@ -15,28 +15,27 @@ from masterfile import cli as mf
 
 class TestValidateMasterfile:
     def test_retval_zero_for_good_dir(self, good_path, capsys):
-        retval = mf.main(["validate", good_path])
+        retval = mf.main(["-C", good_path, "validate"])
         out, err = capsys.readouterr()
         assert out.startswith("No problems found")
         assert err == ""
         assert retval == 0
 
-    def test_retval_nonzero_for_bad_dir(self, example_path, capsys):
-        retval = mf.main(["validate", example_path])
-        out, _err = capsys.readouterr()
+    def test_retval_nonzero_outside_a_masterfile(self, tmp_path, capsys):
+        retval = mf.main(["-C", str(tmp_path), "validate"])
+        out, err = capsys.readouterr()
         assert not retval == 0
-        assert len(out) > 0
+        assert "not inside a masterfile" in out + err
 
     def test_retval_nonzero_for_problems_dir(self, problems_path, capsys):
-        retval = mf.main(["validate", problems_path])
+        retval = mf.main(["-C", problems_path, "validate"])
         out, _err = capsys.readouterr()
         assert not retval == 0
-        assert len(out) > 0
-        assert "problems" in out
+        assert "duplicate index value" in out
 
     def test_retval_nonzero_for_good_with_problem_files(self, good_path, problems_path, capsys):
         problem_file = glob.glob(path.join(problems_path, "*csv"))[0]
-        retval = mf.main(["validate", good_path, problem_file])
+        retval = mf.main(["-C", good_path, "validate", problem_file])
         out, _err = capsys.readouterr()
         assert not retval == 0
         assert len(out) > 0

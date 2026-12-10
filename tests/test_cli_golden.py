@@ -38,11 +38,13 @@ def masterfile_exe() -> str:
     return found
 
 
-def run(*args: str, stdin: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+def run(
+    *args: str, stdin: bytes | None = None, cwd: Path = EXAMPLES
+) -> subprocess.CompletedProcess[bytes]:
     # Relative paths keep absolute checkout locations out of the output.
     return subprocess.run(
         [masterfile_exe(), *args],
-        cwd=EXAMPLES,
+        cwd=cwd,
         input=stdin,
         capture_output=True,
         check=False,
@@ -59,7 +61,7 @@ def assert_golden(actual: bytes, name: str) -> None:
 
 @pytest.mark.parametrize("fixture", ["good", "join_edge"])
 def test_join_to_stdout(fixture: str) -> None:
-    result = run("join", fixture, "-")
+    result = run("-C", fixture, "join")
     assert result.returncode == 0, result.stderr
     assert_golden(result.stdout, f"{fixture}.join.csv")
 
@@ -67,7 +69,7 @@ def test_join_to_stdout(fixture: str) -> None:
 @pytest.mark.parametrize("fixture", ["good", "join_edge"])
 def test_join_to_file_matches_stdout(fixture: str, tmp_path: Path) -> None:
     out = tmp_path / "joined.csv"
-    result = run("join", fixture, str(out))
+    result = run("-C", fixture, "join", str(out))
     assert result.returncode == 0, result.stderr
     assert out.read_bytes() == (GOLDEN / f"{fixture}.join.csv").read_bytes()
 
@@ -75,7 +77,7 @@ def test_join_to_file_matches_stdout(fixture: str, tmp_path: Path) -> None:
 @pytest.mark.parametrize("command", ["join", "create", "pretty"])
 def test_duplicates_are_refused(command: str, tmp_path: Path) -> None:
     out = tmp_path / "out.csv"
-    result = run(command, "duplicates", str(out))
+    result = run("-C", "duplicates", command, str(out))
     assert result.returncode == 1
     assert not out.exists()
     assert result.stdout == b""
@@ -103,7 +105,7 @@ def test_join_refuses_unsafe_data(
             (tmp_path / name).write_bytes(content)
         else:
             (tmp_path / name).write_text(content)
-    result = run("join", str(tmp_path), "-")
+    result = run("-C", str(tmp_path), "join")
     assert result.returncode == 1
     assert result.stdout == b""
     assert message in result.stderr
@@ -111,8 +113,9 @@ def test_join_refuses_unsafe_data(
 
 def test_extract() -> None:
     result = run(
-        "extract", "--skip", "1", "--index_column", "id_number", "good", "foo_input.csv", "-"
-    )
+        "-C", "good", "extract", "--skip", "1", "--index_column", "id_number",
+        "../foo_input.csv", "-o", "-",
+    )  # fmt: skip
     assert result.returncode == 0, result.stderr
     assert_golden(result.stdout, "good.extract.csv")
 
@@ -135,7 +138,7 @@ def test_extract_many_with_rename(tmp_path: Path) -> None:
     out.mkdir()
     inputs = scored_inputs(tmp_path, "a_scored", "b_scored")
     result = run(
-        "extract", "good", *inputs, "--out-dir", str(out), "--rename", "_scored$", "",
+        "-C", "good", "extract", *inputs, "--out-dir", str(out), "--rename", "_scored$", "",
         *EXTRACT_FLAGS,
     )  # fmt: skip
     assert result.returncode == 0, result.stderr
@@ -150,7 +153,7 @@ def test_extract_many_keeps_names_and_chains_renames(tmp_path: Path) -> None:
     out.mkdir()
     inputs = scored_inputs(tmp_path, "2024-01-31_scored")
     result = run(
-        "extract", "good", *inputs, "-o", str(out),
+        "-C", "good", "extract", *inputs, "-o", str(out),
         "--rename", "_scored$", "", "--rename", r"(\d{4})-(\d{2})-(\d{2})", r"\2_\3_\1",
         *EXTRACT_FLAGS,
     )  # fmt: skip
@@ -159,7 +162,7 @@ def test_extract_many_keeps_names_and_chains_renames(tmp_path: Path) -> None:
 
     plain = tmp_path / "plain"
     plain.mkdir()
-    result = run("extract", "good", *inputs, "-o", str(plain), *EXTRACT_FLAGS)
+    result = run("-C", "good", "extract", *inputs, "-o", str(plain), *EXTRACT_FLAGS)
     assert result.returncode == 0, result.stderr
     assert [p.name for p in plain.iterdir()] == ["2024-01-31_scored.csv"]
 
@@ -179,7 +182,7 @@ def test_extract_many_refuses_bad_names(
     out = tmp_path / "out"
     out.mkdir()
     inputs = scored_inputs(tmp_path, *stems)
-    result = run("extract", "good", *inputs, "-o", str(out), *rename, *EXTRACT_FLAGS)
+    result = run("-C", "good", "extract", *inputs, "-o", str(out), *rename, *EXTRACT_FLAGS)
     assert result.returncode == 1
     assert message in result.stderr
     assert list(out.iterdir()) == []
@@ -188,7 +191,7 @@ def test_extract_many_refuses_bad_names(
 def test_extract_many_refuses_overwriting_inputs(tmp_path: Path) -> None:
     inputs = scored_inputs(tmp_path, "a")
     before = Path(inputs[0]).read_bytes()
-    result = run("extract", "good", *inputs, "-o", str(tmp_path), *EXTRACT_FLAGS)
+    result = run("-C", "good", "extract", *inputs, "-o", str(tmp_path), *EXTRACT_FLAGS)
     assert result.returncode == 1
     assert b"would overwrite an input file" in result.stderr
     assert Path(inputs[0]).read_bytes() == before
@@ -200,14 +203,14 @@ def test_extract_many_writes_nothing_if_any_input_fails(tmp_path: Path) -> None:
     inputs = scored_inputs(tmp_path, "a")
     bad = tmp_path / "b.csv"
     bad.write_text("other_id,x\n1,2\n")
-    result = run("extract", "good", *inputs, str(bad), "-o", str(out), *EXTRACT_FLAGS)
+    result = run("-C", "good", "extract", *inputs, str(bad), "-o", str(out), *EXTRACT_FLAGS)
     assert result.returncode == 1
     assert list(out.iterdir()) == []
 
 
 def test_extract_many_needs_existing_out_dir(tmp_path: Path) -> None:
     inputs = scored_inputs(tmp_path, "a")
-    result = run("extract", "good", *inputs, "-o", str(tmp_path / "nope"), *EXTRACT_FLAGS)
+    result = run("-C", "good", "extract", *inputs, "-o", str(tmp_path / "nope"), *EXTRACT_FLAGS)
     assert result.returncode == 1
     assert b"doesn't exist" in result.stderr
 
@@ -215,27 +218,26 @@ def test_extract_many_needs_existing_out_dir(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (["foo_input.csv"], b"give IN_FILE OUT_FILE"),
-        (["foo_input.csv", "a.csv", "b.csv"], b"give IN_FILE OUT_FILE"),
-        (["foo_input.csv", "-", "--rename", "x", "y"], b"--rename needs --out-dir"),
+        (["foo_input.csv", "bar.csv", "-o", "-"], b"stdout takes exactly one input file"),
+        (["foo_input.csv", "-o", "-", "--rename", "x", "y"], b"stdout takes exactly one"),
     ],
 )
-def test_extract_single_file_usage_errors(args: list[str], message: bytes) -> None:
-    result = run("extract", "good", *args, *EXTRACT_FLAGS)
+def test_extract_stdout_usage_errors(args: list[str], message: bytes) -> None:
+    result = run("-C", "good", "extract", *args, *EXTRACT_FLAGS)
     assert result.returncode == 1
     assert message in result.stderr
     assert result.stdout == b""
 
 
 def test_pretty() -> None:
-    result = run("pretty", "good", "-")
+    result = run("-C", "good", "pretty")
     assert result.returncode == 0, result.stderr
     assert_golden(result.stdout, "good.pretty.csv")
 
 
 def test_create() -> None:
     # Row order comes from set iteration and isn't stable (#20), so compare sorted lines.
-    result = run("create", "good", "-")
+    result = run("-C", "good", "create")
     assert result.returncode == 0, result.stderr
     lines = sorted(result.stdout.splitlines(keepends=True))
     assert_golden(b"".join(lines), "good.create.sorted.csv")
@@ -248,34 +250,58 @@ def test_dos() -> None:
 
 
 def test_validate_clean() -> None:
-    result = run("validate", "good")
+    result = run("-C", "good", "validate")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == b"No problems found!"
 
 
 def test_validate_problems() -> None:
-    result = run("validate", "problems")
+    result = run("-C", "problems", "validate")
     assert result.returncode == 1
     assert_golden(result.stdout, "problems.validate.txt")
 
 
-def test_validate_missing_settings() -> None:
-    result = run("validate", "good/dictionary")
+@pytest.mark.parametrize("command", ["join", "create", "pretty", "validate"])
+def test_outside_a_masterfile_is_an_error_not_a_traceback(command: str, tmp_path: Path) -> None:
+    result = run(command, cwd=tmp_path)
     assert result.returncode == 1
-    assert b"no settings file found" in result.stdout
-
-
-@pytest.mark.parametrize("command", ["join", "create", "pretty"])
-def test_missing_settings_is_an_error_not_a_traceback(command: str) -> None:
-    result = run(command, "good/dictionary", "-")
-    assert result.returncode == 1
-    assert b"no settings file found" in result.stderr
+    assert b"not inside a masterfile" in result.stdout + result.stderr
     assert b"Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("subdir", ["dictionary", "."])
+def test_finds_masterfile_from_a_subdirectory(subdir: str) -> None:
+    result = run("join", cwd=EXAMPLES / "good" / subdir)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
+
+
+def test_dash_c_from_a_subdirectory() -> None:
+    result = run("-C", "good/dictionary", "join")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
+
+
+def test_dash_c_missing_directory() -> None:
+    result = run("-C", "nope", "join")
+    assert result.returncode == 1
+    assert b"can't change to nope" in result.stderr
+
+
+def test_extract_defaults_to_the_masterfile_directory(tmp_path: Path) -> None:
+    mf = tmp_path / "mf"
+    shutil.copytree(EXAMPLES / "good", mf)
+    inputs = scored_inputs(tmp_path, "baz_scored")
+    result = run(
+        "extract", *inputs, "--rename", "_scored$", "", *EXTRACT_FLAGS, cwd=mf / "dictionary"
+    )
+    assert result.returncode == 0, result.stderr
+    assert (mf / "baz.csv").read_bytes() == (GOLDEN / "good.extract.csv").read_bytes()
 
 
 def test_join_with_no_data_files_writes_header(tmp_path: Path) -> None:
     (tmp_path / "settings.yml").write_text("index_column: ppt_id\ncomponents: [a, b]\n")
-    result = run("join", str(tmp_path), "-")
+    result = run("-C", str(tmp_path), "join")
     assert result.returncode == 0, result.stderr
     assert result.stdout == b"ppt_id\r\n"
 
@@ -288,8 +314,15 @@ def test_no_subcommand_prints_help() -> None:
         assert command in result.stdout
 
 
+def test_verbose_after_command_is_not_a_file_name() -> None:
+    result = run("join", "-v", cwd=EXAMPLES / "good")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
+    assert not (EXAMPLES / "good" / "-v").exists()
+
+
 def test_verbose_before_command() -> None:
-    result = run("-v", "join", "good", "-")
+    result = run("-v", "-C", "good", "join")
     assert result.returncode == 0, result.stderr
     assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
 
@@ -297,20 +330,20 @@ def test_verbose_before_command() -> None:
 @pytest.mark.parametrize(
     "args",
     [
-        ["extract", "--skip", "1", "--index-column", "id_number", "good", "foo_input.csv", "-"],
-        ["extract", "-s", "1", "--index_column=id_number", "good", "foo_input.csv", "-"],
-        ["extract", "--skip=1", "--index_column", "id_number", "good", "foo_input.csv", "-"],
+        ["extract", "--skip", "1", "--index-column", "id_number", "../foo_input.csv", "-o", "-"],
+        ["extract", "-s", "1", "--index_column=id_number", "../foo_input.csv", "--out-dir=-"],
+        ["extract", "--skip=1", "--index_column", "id_number", "-o", "-", "../foo_input.csv"],
     ],
 )
 def test_extract_flag_spellings(args: list[str]) -> None:
-    result = run(*args)
+    result = run(*args, cwd=EXAMPLES / "good")
     assert result.returncode == 0, result.stderr
     assert result.stdout == (GOLDEN / "good.extract.csv").read_bytes()
 
 
 def test_pretty_condense_flags() -> None:
-    condensed = run("pretty", "--condense", "good", "-")
-    full = run("pretty", "--no-condense", "good", "-")
+    condensed = run("-C", "good", "pretty", "--condense")
+    full = run("-C", "good", "pretty", "--no-condense")
     assert condensed.returncode == full.returncode == 0
     assert condensed.stdout == (GOLDEN / "good.pretty.csv").read_bytes()
     assert len(full.stdout) > len(condensed.stdout)
@@ -324,8 +357,8 @@ def test_version() -> None:
 
 def test_python_dash_m() -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "masterfile", "join", "good", "-"],
-        cwd=EXAMPLES,
+        [sys.executable, "-m", "masterfile", "join"],
+        cwd=EXAMPLES / "good",
         capture_output=True,
         check=False,
     )
@@ -361,7 +394,7 @@ def test_join_with_other_settings_formats(name: str, text: str, tmp_path: Path) 
     for csv in (EXAMPLES / "good").glob("*.csv"):
         shutil.copy(csv, tmp_path)
     (tmp_path / name).write_text(text)
-    result = run("join", str(tmp_path), "-")
+    result = run("-C", str(tmp_path), "join")
     assert result.returncode == 0, result.stderr
     assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
 
@@ -369,6 +402,6 @@ def test_join_with_other_settings_formats(name: str, text: str, tmp_path: Path) 
 def test_more_than_one_settings_file_is_an_error(tmp_path: Path) -> None:
     (tmp_path / "settings.yml").write_text("index_column: ppt_id\ncomponents: [a, b]\n")
     (tmp_path / "settings.toml").write_text('index_column = "ppt_id"\ncomponents = ["a", "b"]\n')
-    result = run("join", str(tmp_path), "-")
+    result = run("-C", str(tmp_path), "join")
     assert result.returncode == 1
     assert b"more than one settings file" in result.stderr
