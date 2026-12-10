@@ -1,5 +1,3 @@
-#!/usr/bin/env python
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -13,57 +11,39 @@ one row per component * label to <outfile>. Use '-' for <outfile> to write to
 stdout.
 """
 
-import logging
-import sys
+from __future__ import annotations
+
+import argparse
 from collections import defaultdict
-from contextlib import contextmanager
+from pathlib import Path
+from typing import TextIO
 
 from masterfile.masterfile import Masterfile
-
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+from masterfile.scripts._common import file_or_stdout
 
 
-def main(args):
-    if args.verbose:
-        logger.setLevel(logging.DEBUG)
-    logger.debug(args)
+def main(args: argparse.Namespace) -> int:
     with file_or_stdout(args.out_file) as output:
         print_blank_dictionary(args.masterfile_path, output)
+    return 0
 
 
-@contextmanager
-def file_or_stdout(filename):
-    if filename == "-":
-        yield sys.stdout
-    else:
-        with open(filename, "w") as f:
-            yield f
-
-
-def print_blank_dictionary(pathname, output):
-    mf = Masterfile.load_path(pathname)
+def print_blank_dictionary(pathname: str | Path, output: TextIO) -> None:
+    mf = Masterfile.load(pathname, with_dictionary=False)
     mapping = column_components(mf)
     for component in mf.components:
         for val in mapping[component]:
             output.write(f"{component},{val}\r\n")
 
 
-def column_components(mf):
+def column_components(mf: Masterfile) -> dict[str, set[str]]:
     """
-    Given a masterfile, break down all of the columns into {component: lables}
-    mappings. The return type will be a dict, with strings as the keys and sets
-    as the values.
+    Given a masterfile, break down all of the columns into {component: labels}
+    mappings.
     """
-    columns = mf.df.columns
-    mapping = defaultdict(set)
-    for col in columns:
-        parts = col.split("_")
+    mapping: defaultdict[str, set[str]] = defaultdict(set)
+    for col in mf.df.columns:
+        parts = str(col).split("_")
         for index, component in enumerate(mf.components):
             mapping[component].add(parts[index])
     return mapping
-
-
-if __name__ == "__main__":
-    main()

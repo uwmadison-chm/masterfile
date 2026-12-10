@@ -5,157 +5,99 @@
 # Released under MIT licence; see LICENSE at the package root.
 
 """
-This contains the Dictionary class.
+The masterfile dictionary.
 
-Dictionaries are CSV files, living in the dictionary/ directory. Multiple
-dictionaries may apply to a masterfile.
+Dictionaries are CSV files in the dictionary/ directory. There are two
+required columns, 'component' and 'short_name', which together identify a
+component value used in data column names (for example, measure 'panas').
+Any other columns are free-form documentation:
 
-There are two required columns in a dictionary CSV: 'component' and
-'short_name' which will both be used to validate the columns in the
-masterfile data files. Other columns will be added to the metadata in
-masterfiles' columns, as so:
-
-Dictionary:
-
-component,short_name,contact,long_name
-timepoint,t1,,Time 1
-measure,ourMeas,Jordan Smith,Our Measure
-
-
-Results in masterfile annotation:
->>> mf.df.t1_ourMeas.long_name
-{
-    't1': 'Time 1',
-    'ourMeas': 'Our Measure'
-}
->>> mf.df.t1_ourMeas.contact
-{
-    'ourMeas': 'Jordan Smith'
-}
+    component,short_name,contact,long_name
+    timepoint,t1,,Time 1
+    measure,ourMeas,Jordan Smith,Our Measure
 """
 
-import logging
-from glob import glob
-from os import path
+from __future__ import annotations
 
-import attr
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+
 import pandas as pd
 
 from . import errors
 
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+logger = logging.getLogger(__name__)
 
 INDEX_COLS = ["component", "short_name"]
 
 
-@attr.s
+@dataclass
 class Dictionary:
-    mf = attr.ib()
+    # All dictionary files concatenated, indexed by (component, short_name).
+    dataframe: pd.DataFrame = field(default_factory=pd.DataFrame)
 
-    components = attr.ib()
+    loaded_files: list[str] = field(default_factory=list)
 
-    dictionary_path = attr.ib(default=None)
+    error_list: list[errors.Error] = field(default_factory=list)
 
-    error_list = attr.ib(default=attr.Factory(list))
+    _keys: frozenset[tuple[str, str]] = field(default=frozenset(), init=False, repr=False)
 
-    _candidate_files = attr.ib(default=attr.Factory(list))
-
-    _loaded_files = attr.ib(default=attr.Factory(list))
-
-    _unprocessed_dataframes = attr.ib(default=attr.Factory(list))
-
-    _loaded_dataframes = attr.ib(default=attr.Factory(list))
-
-    _dataframe = attr.ib(default=None)
+    def __post_init__(self) -> None:
+        if isinstance(self.dataframe.index, pd.MultiIndex):
+            self._keys = frozenset(self.dataframe.index)
 
     @property
-    def dataframe(self):
-        if self._dataframe is not None:
-            return self._dataframe
-        if len(self._loaded_dataframes) > 0:
-            self._dataframe = pd.concat(self._loaded_dataframes, sort=True)
-        else:
-            self._dataframe = pd.DataFrame()
-        return self._dataframe
-
-    @property
-    def df(self):
+    def df(self) -> pd.DataFrame:
         return self.dataframe
 
     @property
-    def columns(self):
+    def columns(self) -> pd.Index:
         return self.dataframe.columns
 
+    def __getitem__(self, key: tuple[str, str]) -> pd.Series:
+        return self.dataframe.loc[key]
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._keys
+
     @classmethod
-    def load_for_masterfile(klass, mf):
-        if mf.root_path is None:
-            logger.debug("Trying to load a dictionary with no root_path")
-            return None
-        dictionary_path = path.join(mf.root_path, "dictionary")
-        d = klass(mf, mf.components, dictionary_path)
-        d._find_candidate_files()
-        d._read_unprocessed_dataframes()
-        d._process_dataframes()
-        return d
+    def load(cls, dictionary_path: str | Path) -> Dictionary:
+        """Load every *.csv in dictionary_path. Problems go in error_list."""
+        from .masterfile import read_csv_no_alterations
 
-    def __getitem__(self, key):
-        return self.df.loc[key]
-
-    def __contains__(self, key):
-        try:
-            self[key]
-            return True
-        except KeyError:
-            return False
-
-    def annotations_for(self, component, value):
-        """
-        Return all non-empty annotations for a component and value as a dict.
-        Empty annotations are filtered out which may result in an empty dict.
-        """
-        try:
-            data = self[component, value]
-        except KeyError:
-            return {}
-        return data.dropna().to_dict()
-
-    def _find_candidate_files(self):
-        self._candidate_files = glob(path.join(self.dictionary_path, "*csv"))
-        logger.debug(f"found dictionary files: {self._candidate_files}")
-
-    def _read_unprocessed_dataframes(self):
-        from masterfile import masterfile
-
-        self._unprocessed_dataframes = []
-        for f in self._candidate_files:
-            df = None
+        frames: list[pd.DataFrame] = []
+        loaded: list[str] = []
+        problems: list[errors.Error] = []
+        for path in sorted(Path(dictionary_path).glob("*csv")):
+            filename = str(path)
             try:
-                df = masterfile.read_csv_no_alterations(f)
-            except OSError as e:
-                self.error_list.append(
+                raw = read_csv_no_alterations(path)
+            except (
+                OSError,
+                UnicodeDecodeError,
+                pd.errors.EmptyDataError,
+                pd.errors.ParserError,
+            ) as e:
+                problems.append(
                     errors.FileReadError(
-                        locations=[errors.Location(f)],
-                        message=f"unable to read dictionary file {f}",
+                        locations=[errors.Location(filename)],
+                        message=f"unable to read dictionary file {filename}",
                         root_exception=e,
                     )
                 )
-            self._unprocessed_dataframes.append(df)
-
-    def _process_dataframes(self):
-        for f, udf in zip(self._candidate_files, self._unprocessed_dataframes):
-            try:
-                df = udf.set_index(INDEX_COLS)
-                df.sort_index(level=INDEX_COLS, inplace=True)
-                self._loaded_dataframes.append(df)
-                self._loaded_files.append(f)
-            except LookupError as e:
-                logger.debug(f"can't find dictionary index in {f}")
-                self.error_list.append(
+                continue
+            if not all(col in raw.columns for col in INDEX_COLS):
+                logger.debug("can't find dictionary index in %s", filename)
+                problems.append(
                     errors.DictionaryIndexNotFoundError(
-                        locations=[f],
+                        locations=[errors.Location(filename)],
                         message=f"unable to find dictionary index {INDEX_COLS}",
-                        root_exception=e,
                     )
                 )
+                continue
+            frames.append(raw.set_index(INDEX_COLS).sort_index(level=INDEX_COLS))
+            loaded.append(filename)
+        logger.debug("loaded dictionary files: %s", loaded)
+        dataframe = pd.concat(frames, sort=True) if frames else pd.DataFrame()
+        return cls(dataframe=dataframe, loaded_files=loaded, error_list=problems)

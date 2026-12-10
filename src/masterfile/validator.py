@@ -5,34 +5,42 @@
 # Released under MIT licence; see LICENSE at the package root.
 
 """
-The Validator takes a masterfile path and runs a set of checks on the contents.
-We validate:
+Runs every validator against a loaded masterfile. We check that:
 
-* All data files have the index column
-* There are no blanks in the index column
-* There are no repeats in the index column for a file
-* All other columns have len(components) parts, separated by _
+* All data files can be read and have the index column
+* There are no blanks or repeats in the index column within a file
 * No column names are repeated
+* All other columns have len(components) parts, separated by _
 * All component parts are included in the dictionary
-* Places with missing data have exlusion codes
-
-As we do this, we'll keep track of where the data is from, so we can tell
-people where the data are from.
+* Dictionary files have the component and short_name columns
 """
 
-from itertools import chain
+from __future__ import annotations
 
-from masterfile import validators
+from typing import TYPE_CHECKING
+
+from masterfile.validators import (
+    column_format,
+    components_in_dictionary,
+    dictionary_format,
+    duplicate_column,
+    index_column,
+    io,
+)
+
+if TYPE_CHECKING:
+    from masterfile.errors import Error
+    from masterfile.masterfile import Masterfile
 
 VALIDATOR_CHAIN = [
-    validators.io,
-    validators.index_column,
-    validators.duplicate_column,
-    validators.column_format,
-    validators.components_in_dictionary,
-    validators.dictionary_format,
+    io,
+    index_column,
+    duplicate_column,
+    column_format,
+    components_in_dictionary,
+    dictionary_format,
 ]
 
 
-def run_all_validators(masterfile):
-    return list(chain(*[m.validate(masterfile) for m in VALIDATOR_CHAIN]))
+def run_all_validators(masterfile: Masterfile) -> list[Error]:
+    return [error for validator in VALIDATOR_CHAIN for error in validator.validate(masterfile)]

@@ -4,73 +4,72 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
-import logging
-from collections import defaultdict
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from masterfile import errors
 
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+if TYPE_CHECKING:
+    from masterfile.masterfile import DataFile, Masterfile
 
 
-def validate(mf):
-    logger.debug("validators.index_column:validate()")
-    missing_errs = _find_missing_index_columns(mf)
-    duplicate_errs = _find_masterfile_duplicate_indexes(mf)
-    missing_value_errs = _find_missing_index_values(mf)
-    errlist = missing_errs + duplicate_errs + missing_value_errs
-    logger.debug(f"found {len(errlist)} errors")
-    return errlist
+def validate(mf: Masterfile) -> list[errors.Error]:
+    return (
+        _find_missing_index_columns(mf)
+        + _find_masterfile_duplicate_indexes(mf)
+        + _find_missing_index_values(mf)
+    )
 
 
-def _find_missing_index_columns(mf):
+def _index_values(data_file: DataFile, index_column: str) -> list[str] | None:
+    if data_file.raw is None or index_column not in data_file.header:
+        return None
+    return [str(v) for v in data_file.raw[index_column]]
+
+
+def _find_missing_index_columns(mf: Masterfile) -> list[errors.Error]:
     return [e for e in mf.errors if isinstance(e, errors.IndexNotFoundError)]
 
 
-def _find_masterfile_duplicate_indexes(mf):
-    error_list = []
-    for f, df in zip(mf._candidate_data_files, mf._unprocessed_dataframes):
-        duplicates = _find_dataframe_duplicate_indexes(df, mf.index_column, f)
-        for val, locations in duplicates.items():
-            error_list.append(
-                errors.DuplicateIndexValueError(
-                    message=f"duplicate index value {val}", locations=locations
+def _find_masterfile_duplicate_indexes(mf: Masterfile) -> list[errors.Error]:
+    problems: list[errors.Error] = []
+    for data_file in mf.files:
+        values = _index_values(data_file, mf.index_column)
+        if values is None:
+            continue
+        rows_by_value: dict[str, list[int]] = {}
+        for i, value in enumerate(values):
+            rows_by_value.setdefault(value, []).append(i)
+        for value, rows in rows_by_value.items():
+            if len(rows) > 1:
+                problems.append(
+                    errors.DuplicateIndexValueError(
+                        message=f"duplicate index value {value}",
+                        locations=[
+                            errors.Location.smart_create(filename=data_file.path, row_index=i)
+                            for i in rows
+                        ],
+                    )
+                )
+    return problems
+
+
+def _find_missing_index_values(mf: Masterfile) -> list[errors.Error]:
+    problems: list[errors.Error] = []
+    for data_file in mf.files:
+        values = _index_values(data_file, mf.index_column)
+        if values is None:
+            continue
+        blank_rows = [i for i, value in enumerate(values) if not value.strip()]
+        if blank_rows:
+            problems.append(
+                errors.MissingIndexValueError(
+                    message="blank index value",
+                    locations=[
+                        errors.Location.smart_create(filename=data_file.path, row_index=i)
+                        for i in blank_rows
+                    ],
                 )
             )
-    return error_list
-
-
-def _find_dataframe_duplicate_indexes(df, index_column_name, filename):
-    if index_column_name not in df:
-        return {}
-    index_col = df[index_column_name]
-    index_locations = defaultdict(list)
-    for i, index_val in enumerate(index_col):
-        loc = errors.Location.smart_create(filename=filename, row_index=i)
-        index_locations[index_val].append(loc)
-    duplicate_locations = {
-        index_val: locations
-        for index_val, locations in index_locations.items()
-        if len(locations) > 1
-    }
-    return duplicate_locations
-
-
-def _find_missing_index_values(mf):
-    error_list = []
-    for f, df in zip(mf._candidate_data_files, mf._unprocessed_dataframes):
-        if mf.index_column not in df:
-            continue
-        blank_row_indexes = df.index[df[mf.index_column].fillna("").str.strip() == ""]
-        blank_row_locations = [
-            errors.Location.smart_create(filename=f, row_index=i) for i in blank_row_indexes
-        ]
-        if not blank_row_locations:
-            continue
-        error_list.append(
-            errors.MissingIndexValueError(
-                message="blank index value", locations=blank_row_locations
-            )
-        )
-    return error_list
+    return problems

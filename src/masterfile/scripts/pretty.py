@@ -1,6 +1,4 @@
-#!/usr/bin/env python
-
-# Part of the masterfile package: https://github.com/njvack/masterfile
+# Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
 # at the University of Wisconsin-Madison.
@@ -8,40 +6,34 @@
 
 """Re-format the masterfile dictionary to contain every masterfile column
 
-Usage: make_pretty_dictionary [options] <masterfile_path> <outfile>
-
 This is useful for feeding into Excel and browsing or searching around.
-
-Use '-' as outfile to write to stdout.
-
-Options:
-  -v, --verbose         Display debugging output
 """
 
+from __future__ import annotations
+
+import argparse
 import logging
 import sys
+from pathlib import Path
+from typing import Any, TextIO
 
-import pandas
+import pandas as pd
 
-import masterfile
+from masterfile.masterfile import Masterfile
 
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+logger = logging.getLogger(__name__)
 
 
-def item_row_dict(mf, column, component, part):
-    dict_df = mf.dictionary.dataframe
-    row_dict = {"item": column, "compoment": component, "value": part}
-    try:
-        dict_entry = dict_df.loc[(component, part)]
-        row_dict.update(dict_entry)
-    except KeyError:
-        logger.warn(f"{(component, part)} not found in dictionary")
+def item_row_dict(mf: Masterfile, column: str, component: str, part: str) -> dict[str, Any]:
+    row_dict: dict[str, Any] = {"item": column, "compoment": component, "value": part}
+    if mf.dictionary is not None and (component, part) in mf.dictionary:
+        row_dict.update(mf.dictionary[component, part].to_dict())
+    else:
+        logger.warning("%s not found in dictionary", (component, part))
     return row_dict
 
 
-def make_pretty_df(mf, condense=True):
+def make_pretty_df(mf: Masterfile, condense: bool = True) -> pd.DataFrame:
     """
     Make a dictionary-equivalent that lists every single column in the
     masterfile, along with any dictionary metadata that goes with it.
@@ -56,39 +48,33 @@ def make_pretty_df(mf, condense=True):
 
     sr and panas will only be printed for sr_panas_pa and sr_ffmq_observe
     """
-    df = mf.dataframe
-    cols = df.columns
-    last_seen_most_sig = None
-    df_data = []
-    for col in cols:
+    last_seen_most_sig: list[str] | None = None
+    rows: list[dict[str, Any]] = []
+    for col in mf.dataframe.columns:
+        col = str(col)
         col_parts = col.split("_")
-        components = mf.components
+        components: tuple[str, ...] = mf.components
         most_sig_parts = col_parts[:-1]
         if last_seen_most_sig == most_sig_parts and condense:
             col_parts = col_parts[-1:]
             components = components[-1:]
-        for part, component in zip(col_parts, components):
-            df_data.append(item_row_dict(mf, col, component, part))
+        for part, component in zip(col_parts, components):  # noqa: B905
+            rows.append(item_row_dict(mf, col, component, part))
         last_seen_most_sig = most_sig_parts
-    return pandas.DataFrame(df_data)
+    return pd.DataFrame(rows)
 
 
-def write_pretty_dictionary(mf_path, output, condense=True):
-    mf = masterfile.load(mf_path)
+def write_pretty_dictionary(
+    mf_path: str | Path, output: str | Path | TextIO, condense: bool = True
+) -> int:
+    mf = Masterfile.load(mf_path)
     pretty = make_pretty_df(mf, condense)
     pretty.to_csv(output, index=False)
     return 0
 
 
-def main(args):
-    if args.verbose:
-        logger.setLevel(logging.DEBUG)
-    logger.debug(args)
-    output = args.out_file
+def main(args: argparse.Namespace) -> int:
+    output: str | TextIO = args.out_file
     if output == "-":
         output = sys.stdout
     return write_pretty_dictionary(args.masterfile_path, output, args.condense)
-
-
-if __name__ == "__main__":
-    sys.exit(main())

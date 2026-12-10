@@ -8,6 +8,7 @@
 
 
 from masterfile import errors, validator
+from masterfile.masterfile import Masterfile
 
 
 def instance_filter(iterable, klass):
@@ -19,9 +20,10 @@ class TestValidator:
         ers = validator.run_all_validators(good_mf)
         assert len(ers) == 0
 
-    def test_example_path_has_ioerror(self, nosettings_mf):
-        ers = validator.run_all_validators(nosettings_mf)
-        assert instance_filter(ers, errors.IOError)
+    def test_unreadable_extra_file_has_file_error(self, good_path):
+        mf = Masterfile.load(good_path, extra_files=["nope.csv"])
+        ers = validator.run_all_validators(mf)
+        assert instance_filter(ers, errors.FileError)
 
     def test_problems_path_has_index_error(self, problems_mf):
         ers = validator.run_all_validators(problems_mf)
@@ -45,10 +47,10 @@ class TestValidator:
         ers = validator.run_all_validators(problems_mf)
         assert instance_filter(ers, errors.ColumnFormatError)
 
-    def test_problems_path_has_component_not_in_dictionary_error(self, full_problems_mf):
-        ers = validator.run_all_validators(full_problems_mf)
+    def test_problems_path_has_component_not_in_dictionary_error(self, problems_mf):
+        ers = validator.run_all_validators(problems_mf)
         assert instance_filter(ers, errors.ComponentNotInDictionaryError)
 
-    def test_problems_path_has_dictionary_index_error(self, full_problems_mf):
-        ers = validator.run_all_validators(full_problems_mf)
+    def test_problems_path_has_dictionary_index_error(self, problems_mf):
+        ers = validator.run_all_validators(problems_mf)
         assert instance_filter(ers, errors.DictionaryIndexNotFoundError)

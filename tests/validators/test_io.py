@@ -17,8 +17,8 @@ class TestIO:
         result = io.validate(good_mf)
         assert len(result) == 0
 
-    def test_file_read_error_for_missing_settings(self, nosettings_mf):
-        mf = Masterfile.load_path(nosettings_mf)
+    def test_file_read_error_for_missing_file(self, good_path):
+        mf = Masterfile.load(good_path, extra_files=["nope.csv"])
         result = io.validate(mf)
         assert len(result) == 1
         assert isinstance(result[0], errors.FileReadError)

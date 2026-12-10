@@ -4,17 +4,15 @@
 # at the University of Wisconsin-Madison.
 # Released under MIT licence; see LICENSE at the package root.
 
-import logging
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from masterfile import errors
 
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+if TYPE_CHECKING:
+    from masterfile.masterfile import Masterfile
 
 
-def validate(masterfile):
-    logger.debug("validators.io:validate()")
-    errlist = [e for e in masterfile.errors if isinstance(e, errors.IOError)]
-    logger.debug(f"found {len(errlist)} errors")
-    return errlist
+def validate(mf: Masterfile) -> list[errors.Error]:
+    return [e for e in mf.errors if isinstance(e, errors.FileError)]

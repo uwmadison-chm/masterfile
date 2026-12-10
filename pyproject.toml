@@ -17,9 +17,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
-    "attrs>=23.1",
-    # pandas 3 breaks the annotator (#33); lift this cap when it's removed.
-    "pandas>=2.2,<3",
+    "pandas>=2.2",
     "pyyaml>=6.0",
 ]
 
@@ -44,6 +42,8 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib"]
+# Surface pandas deprecations and leaked files as failures.
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100
@@ -51,7 +51,3 @@ extend-exclude = ["tests/examples"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
-ignore = [
-    # zip() pairs parallel lists that can be out of sync; fixing that is #38.
-    "B905",
-]

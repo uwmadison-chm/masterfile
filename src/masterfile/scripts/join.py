@@ -1,5 +1,3 @@
-#!/usr/bin/env python
-
 # Part of the masterfile package: https://github.com/uwmadison-chm/masterfile
 # Copyright (c) 2020 Board of Regents of the University of Wisconsin System
 # Written by Nate Vack <njvack@wisc.edu> at the Center for Healthy Minds
@@ -12,32 +10,24 @@ Useful for processing in languages that don't have easy support for joining
 a bunch of csv files into one.
 """
 
-import logging
+from __future__ import annotations
+
+import argparse
 import sys
+from pathlib import Path
+from typing import TextIO
 
-import masterfile
-from masterfile.masterfile import LINE_ENDING
-
-logging.basicConfig(level=logging.DEBUG, format="%(message)s")
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+from masterfile.masterfile import LINE_ENDING, Masterfile
 
 
-def make_joined_data(masterfile_path, output_file):
-    mf = masterfile.load(masterfile_path)
+def make_joined_data(masterfile_path: str | Path, output_file: str | Path | TextIO) -> int:
+    mf = Masterfile.load(masterfile_path, with_dictionary=False)
     mf.dataframe.to_csv(output_file, lineterminator=LINE_ENDING)
     return 0
 
 
-def main(args):
-    if args.verbose:
-        logger.setLevel(logging.DEBUG)
-    logger.debug(args)
-    output = args.out_file
+def main(args: argparse.Namespace) -> int:
+    output: str | TextIO = args.out_file
     if output == "-":
         output = sys.stdout
     return make_joined_data(args.masterfile_path, output)
-
-
-if __name__ == "__main__":
-    main()

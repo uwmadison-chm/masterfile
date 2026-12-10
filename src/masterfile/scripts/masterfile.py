@@ -14,10 +14,14 @@ Uses argparse and subcommands, controls like git.
 
 import argparse
 import io
+import logging
 import sys
 
+from masterfile.errors import LoadError
+from masterfile.scripts._common import print_problems
 
-def make_parser():
+
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="masterfile")
     parser.add_argument("-v", "--verbose", help="Display debugging output", action="store_true")
     subparsers = parser.add_subparsers(dest="subcommand")
@@ -79,7 +83,17 @@ def make_parser():
     return parser
 
 
-def main(argv=None):
+def configure_logging(verbose: bool) -> None:
+    """Send masterfile's log messages to stderr. Leaves other loggers alone."""
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    package_logger = logging.getLogger("masterfile")
+    package_logger.handlers[:] = [handler]
+    package_logger.setLevel(logging.DEBUG if verbose else logging.INFO)
+    package_logger.propagate = False
+
+
+def main(argv: list[str] | None = None) -> int:
     # Every command writes its own line endings (CRLF for CSV). Without
     # newline="", Windows translates each \n on stdout to \r\n, producing
     # \r\r\n. Output is UTF-8 everywhere, not the console code page (#39).
@@ -87,7 +101,16 @@ def main(argv=None):
         sys.stdout.reconfigure(newline="", encoding="utf-8")
     parser = make_parser()
     args = parser.parse_args(argv)
+    configure_logging(args.verbose)
 
+    try:
+        return run_subcommand(parser, args)
+    except LoadError as e:
+        print_problems(e.problems, file=sys.stderr)
+        return 1
+
+
+def run_subcommand(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if args.subcommand == "extract":
         from masterfile.scripts import extract
 
@@ -114,7 +137,8 @@ def main(argv=None):
         return text_to_dos.main()
     else:
         parser.print_help()
+        return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
