@@ -25,6 +25,16 @@
     masterfile extract [-s|--skip ROWS] [--index-column COL]
                        masterfile_path csv_file out_file
 
+    masterfile extract [-s|--skip ROWS] [--index-column COL]
+                       --out-dir DIR [--rename PATTERN REPLACEMENT ...]
+                       masterfile_path csv_file [csv_file ...]
+
+With `--out-dir`, extract takes any number of input files and writes each one into `DIR` under the same file name. `--rename` applies a Python regular expression substitution (`re.sub`) to each output name without its `.csv`; repeat it to apply several in order. For example, to turn `scored/foo_scored.csv` into `mf/foo.csv`:
+
+    masterfile extract mf scored/*_scored.csv --out-dir mf --rename '_scored$' ''
+
+Every input and output name is checked before anything is written. If any file has a problem, two inputs would get the same output name, or an output would overwrite an input, nothing is written. Running one command for many files is much faster than running it once per file, since most of the time for a single file goes to starting Python.
+
 ### Validate
 
     masterfile validate masterfile_path [file [file ...]]

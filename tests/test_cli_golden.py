@@ -117,6 +117,116 @@ def test_extract() -> None:
     assert_golden(result.stdout, "good.extract.csv")
 
 
+EXTRACT_FLAGS = ("-s", "1", "--index-column", "id_number")
+
+
+def scored_inputs(tmp_path: Path, *stems: str) -> list[str]:
+    source = (EXAMPLES / "foo_input.csv").read_bytes()
+    paths = []
+    for stem in stems:
+        path = tmp_path / f"{stem}.csv"
+        path.write_bytes(source)
+        paths.append(str(path))
+    return paths
+
+
+def test_extract_many_with_rename(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    inputs = scored_inputs(tmp_path, "a_scored", "b_scored")
+    result = run(
+        "extract", "good", *inputs, "--out-dir", str(out), "--rename", "_scored$", "",
+        *EXTRACT_FLAGS,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in out.iterdir()) == ["a.csv", "b.csv"]
+    golden = (GOLDEN / "good.extract.csv").read_bytes()
+    assert (out / "a.csv").read_bytes() == golden
+    assert (out / "b.csv").read_bytes() == golden
+
+
+def test_extract_many_keeps_names_and_chains_renames(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    inputs = scored_inputs(tmp_path, "2024-01-31_scored")
+    result = run(
+        "extract", "good", *inputs, "-o", str(out),
+        "--rename", "_scored$", "", "--rename", r"(\d{4})-(\d{2})-(\d{2})", r"\2_\3_\1",
+        *EXTRACT_FLAGS,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    assert [p.name for p in out.iterdir()] == ["01_31_2024.csv"]
+
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    result = run("extract", "good", *inputs, "-o", str(plain), *EXTRACT_FLAGS)
+    assert result.returncode == 0, result.stderr
+    assert [p.name for p in plain.iterdir()] == ["2024-01-31_scored.csv"]
+
+
+@pytest.mark.parametrize(
+    ("stems", "rename", "message"),
+    [
+        (["a_scored", "a"], ["--rename", "_scored$", ""], b"would all be written to a.csv"),
+        (["a_scored"], ["--rename", "(", ""], b"invalid --rename pattern"),
+        (["a_scored"], ["--rename", ".*", ""], b"into ''"),
+        (["a_scored"], ["--rename", "_scored", r"\9"], b"invalid --rename replacement"),
+    ],
+)
+def test_extract_many_refuses_bad_names(
+    tmp_path: Path, stems: list[str], rename: list[str], message: bytes
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    inputs = scored_inputs(tmp_path, *stems)
+    result = run("extract", "good", *inputs, "-o", str(out), *rename, *EXTRACT_FLAGS)
+    assert result.returncode == 1
+    assert message in result.stderr
+    assert list(out.iterdir()) == []
+
+
+def test_extract_many_refuses_overwriting_inputs(tmp_path: Path) -> None:
+    inputs = scored_inputs(tmp_path, "a")
+    before = Path(inputs[0]).read_bytes()
+    result = run("extract", "good", *inputs, "-o", str(tmp_path), *EXTRACT_FLAGS)
+    assert result.returncode == 1
+    assert b"would overwrite an input file" in result.stderr
+    assert Path(inputs[0]).read_bytes() == before
+
+
+def test_extract_many_writes_nothing_if_any_input_fails(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    inputs = scored_inputs(tmp_path, "a")
+    bad = tmp_path / "b.csv"
+    bad.write_text("other_id,x\n1,2\n")
+    result = run("extract", "good", *inputs, str(bad), "-o", str(out), *EXTRACT_FLAGS)
+    assert result.returncode == 1
+    assert list(out.iterdir()) == []
+
+
+def test_extract_many_needs_existing_out_dir(tmp_path: Path) -> None:
+    inputs = scored_inputs(tmp_path, "a")
+    result = run("extract", "good", *inputs, "-o", str(tmp_path / "nope"), *EXTRACT_FLAGS)
+    assert result.returncode == 1
+    assert b"doesn't exist" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["foo_input.csv"], b"give IN_FILE OUT_FILE"),
+        (["foo_input.csv", "a.csv", "b.csv"], b"give IN_FILE OUT_FILE"),
+        (["foo_input.csv", "-", "--rename", "x", "y"], b"--rename needs --out-dir"),
+    ],
+)
+def test_extract_single_file_usage_errors(args: list[str], message: bytes) -> None:
+    result = run("extract", "good", *args, *EXTRACT_FLAGS)
+    assert result.returncode == 1
+    assert message in result.stderr
+    assert result.stdout == b""
+
+
 def test_pretty() -> None:
     result = run("pretty", "good", "-")
     assert result.returncode == 0, result.stderr
