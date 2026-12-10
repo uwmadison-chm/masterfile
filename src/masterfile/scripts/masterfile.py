@@ -13,6 +13,8 @@ Uses argparse and subcommands, controls like git.
 """
 
 import argparse
+import io
+import sys
 
 
 def make_parser():
@@ -78,6 +80,10 @@ def make_parser():
 
 
 def main(argv=None):
+    # Every command writes its own line endings (CRLF for CSV). Without this,
+    # Windows translates each \n on stdout to \r\n, producing \r\r\n (#39).
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(newline="")
     parser = make_parser()
     args = parser.parse_args(argv)
 

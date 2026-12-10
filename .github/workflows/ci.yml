@@ -16,12 +16,11 @@ jobs:
 
   typecheck:
     runs-on: ubuntu-latest
-    # Not blocking until the typed data model lands (#32).
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
-      - run: uv run ty check
+      # Advisory until the typed data model lands (#32); drop --exit-zero then.
+      - run: uv run ty check --exit-zero
 
   test:
     runs-on: ${{ matrix.os }}
