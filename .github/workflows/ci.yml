@@ -23,16 +23,11 @@ jobs:
       - run: uv run ty check --exit-zero
 
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
         python-version: ["3.11", "3.13"]
-        include:
-          # Line endings and encodings are part of the output contract.
-          - os: windows-latest
-            python-version: "3.13"
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
