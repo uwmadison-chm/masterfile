@@ -10,10 +10,10 @@ from os import path
 
 import pytest
 
+from masterfile import cli as mf
 from masterfile import errors
 from masterfile.masterfile import LINE_ENDING, read_csv_no_alterations
 from masterfile.scripts import extract
-from masterfile.scripts import masterfile as mf
 
 
 @pytest.fixture

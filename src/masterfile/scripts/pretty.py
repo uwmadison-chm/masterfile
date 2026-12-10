@@ -11,7 +11,6 @@ This is useful for feeding into Excel and browsing or searching around.
 
 from __future__ import annotations
 
-import argparse
 import csv
 import logging
 from pathlib import Path
@@ -80,5 +79,5 @@ def write_pretty_dictionary(mf_path: str | Path, output: str, condense: bool = T
     return 0
 
 
-def main(args: argparse.Namespace) -> int:
-    return write_pretty_dictionary(args.masterfile_path, args.out_file, args.condense)
+def run(masterfile_path: str, out_file: str, condense: bool = True) -> int:
+    return write_pretty_dictionary(masterfile_path, out_file, condense)

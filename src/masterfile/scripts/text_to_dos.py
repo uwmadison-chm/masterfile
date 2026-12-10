@@ -24,6 +24,6 @@ def to_dos(data: bytes) -> bytes:
     return converted
 
 
-def main() -> int:
+def run() -> int:
     sys.stdout.buffer.write(to_dos(sys.stdin.buffer.read()))
     return 0

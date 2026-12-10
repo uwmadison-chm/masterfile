@@ -17,7 +17,7 @@ lets you validate files before incorporating them into your data.
 
 from __future__ import annotations
 
-import argparse
+from collections.abc import Sequence
 
 from masterfile import validator
 from masterfile.errors import LoadError
@@ -28,9 +28,9 @@ CLEAN = 0
 ERRORS = 1
 
 
-def main(args: argparse.Namespace) -> int:
+def run(masterfile_path: str, files: Sequence[str] = ()) -> int:
     try:
-        mf = Masterfile.load(args.masterfile_path, extra_files=args.file)
+        mf = Masterfile.load(masterfile_path, extra_files=files)
     except LoadError as e:
         print_problems(e.problems)
         return ERRORS

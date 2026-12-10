@@ -20,7 +20,6 @@ always be skipped, since they don't make any sense in the masterfile data.
 
 from __future__ import annotations
 
-import argparse
 import logging
 import re
 
@@ -34,18 +33,21 @@ from masterfile.settings import Settings
 logger = logging.getLogger(__name__)
 
 
-def main(args: argparse.Namespace) -> int:
-    settings = Settings.find(args.masterfile_path)
-    extract_index_col = args.index_column
-    if extract_index_col is None or extract_index_col.strip() == "":
-        extract_index_col = settings.index_column
+def run(
+    masterfile_path: str,
+    csv_file: str,
+    out_file: str,
+    index_column: str | None = None,
+    skip: int = 0,
+) -> int:
+    settings = Settings.find(masterfile_path)
+    if index_column is None or index_column.strip() == "":
+        index_column = settings.index_column
 
-    header, rows = read_csv_no_alterations(args.csv_file)
-    formatted = format_for_masterfile(
-        args.csv_file, header, rows, settings, extract_index_col, args.skip
-    )
-    logger.info("Writing to %s", "stdout" if args.out_file == "-" else args.out_file)
-    with file_or_stdout(args.out_file) as output:
+    header, rows = read_csv_no_alterations(csv_file)
+    formatted = format_for_masterfile(csv_file, header, rows, settings, index_column, skip)
+    logger.info("Writing to %s", "stdout" if out_file == "-" else out_file)
+    with file_or_stdout(out_file) as output:
         formatted.write_csv(output, line_terminator=LINE_ENDING)
     return 0
 

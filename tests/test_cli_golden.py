@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+import masterfile
+
 TESTS = Path(__file__).parent
 EXAMPLES = TESTS / "examples"
 GOLDEN = TESTS / "golden"
@@ -171,7 +173,59 @@ def test_join_with_no_data_files_writes_header(tmp_path: Path) -> None:
 def test_no_subcommand_prints_help() -> None:
     result = run()
     assert result.returncode == 0
-    assert b"usage: masterfile" in result.stdout
+    assert b"usage: masterfile" in result.stdout.lower()
+    for command in (b"create", b"pretty", b"join", b"extract", b"validate", b"dos"):
+        assert command in result.stdout
+
+
+def test_verbose_before_command() -> None:
+    result = run("-v", "join", "good", "-")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["extract", "--skip", "1", "--index-column", "id_number", "good", "foo_input.csv", "-"],
+        ["extract", "-s", "1", "--index_column=id_number", "good", "foo_input.csv", "-"],
+        ["extract", "--skip=1", "--index_column", "id_number", "good", "foo_input.csv", "-"],
+    ],
+)
+def test_extract_flag_spellings(args: list[str]) -> None:
+    result = run(*args)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (GOLDEN / "good.extract.csv").read_bytes()
+
+
+def test_pretty_condense_flags() -> None:
+    condensed = run("pretty", "--condense", "good", "-")
+    full = run("pretty", "--no-condense", "good", "-")
+    assert condensed.returncode == full.returncode == 0
+    assert condensed.stdout == (GOLDEN / "good.pretty.csv").read_bytes()
+    assert len(full.stdout) > len(condensed.stdout)
+
+
+def test_version() -> None:
+    result = run("--version")
+    assert result.returncode == 0
+    assert result.stdout.strip() == masterfile.__version__.encode()
+
+
+def test_python_dash_m() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "masterfile", "join", "good", "-"],
+        cwd=EXAMPLES,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == (GOLDEN / "good.join.csv").read_bytes()
+
+
+def test_unknown_command_fails() -> None:
+    result = run("frobnicate")
+    assert result.returncode != 0
 
 
 @pytest.mark.parametrize(
