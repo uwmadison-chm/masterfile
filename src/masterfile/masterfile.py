@@ -6,13 +6,15 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import math
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import IO
 
-import pandas as pd
+import polars as pl
 
 from .dictionary import Dictionary
 from .errors import Error, FileReadError, IndexNotFoundError, LoadError, Location
@@ -34,27 +36,48 @@ class DataFile:
 
     path: str
 
-    # The file as read: every value a string, header exactly as written
-    # (including duplicate column names). None if the file couldn't be read.
-    raw: pd.DataFrame | None = None
+    # The header exactly as written, including duplicate column names.
+    header: list[str] = field(default_factory=list)
 
-    # raw indexed by the index column. None if the file couldn't be read or
-    # has no index column. May contain duplicate or blank IDs; Masterfile
-    # checks for those before joining.
-    data: pd.DataFrame | None = None
+    # The data rows, every value a string or null (for empty cells), with
+    # positional column names. None if the file couldn't be read.
+    rows: pl.DataFrame | None = None
 
     errors: list[Error] = field(default_factory=list)
 
     @property
-    def header(self) -> list[str]:
-        return [] if self.raw is None else [str(c) for c in self.raw.columns]
+    def readable(self) -> bool:
+        return self.rows is not None
+
+    def column(self, name: str) -> pl.Series | None:
+        """The first column called name, or None."""
+        if self.rows is None or name not in self.header:
+            return None
+        return self.rows.to_series(self.header.index(name))
+
+    def column_values(self, name: str) -> list[str] | None:
+        """Values of the first column called name, with empty cells as ''."""
+        series = self.column(name)
+        if series is None:
+            return None
+        return [v or "" for v in series.to_list()]
+
+    @property
+    def data(self) -> pl.DataFrame | None:
+        """
+        The rows with the header as column names. None if the file couldn't
+        be read or has duplicate column names (which validation reports).
+        """
+        if self.rows is None or len(set(self.header)) != len(self.header):
+            return None
+        return self.rows.rename(dict(zip(self.rows.columns, self.header, strict=True)))
 
     @classmethod
     def load(cls, path: str, settings: Settings) -> DataFile:
         data_file = cls(path=path)
         try:
-            data_file.raw = read_csv_no_alterations(path)
-        except (OSError, UnicodeDecodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as e:
+            data_file.header, data_file.rows = read_csv_no_alterations(path)
+        except (OSError, pl.exceptions.PolarsError) as e:
             data_file.errors.append(
                 FileReadError(
                     locations=[Location(path)],
@@ -72,10 +95,6 @@ class DataFile:
                     message=f"index column {index_column} not found",
                 )
             )
-            return data_file
-
-        df = data_file.raw.set_index(index_column)
-        data_file.data = df
         return data_file
 
 
@@ -85,7 +104,7 @@ class Masterfile:
     settings: Settings
     files: list[DataFile] = field(default_factory=list)
     dictionary: Dictionary | None = field(default=None, repr=False)
-    _joined: pd.DataFrame | None = field(default=None, init=False, repr=False)
+    _joined: pl.DataFrame | None = field(default=None, init=False, repr=False)
 
     @classmethod
     def load(
@@ -127,26 +146,6 @@ class Masterfile:
         """Problems found while loading data files."""
         return [e for f in self.files for e in f.errors]
 
-    @property
-    def dataframes(self) -> list[pd.DataFrame]:
-        return [f.data for f in self.files if f.data is not None]
-
-    @property
-    def dataframe(self) -> pd.DataFrame:
-        """
-        All data files joined on the index column.
-
-        Raises errors.LoadError if any file is unreadable or missing the
-        index column, or if there are blank or duplicate IDs or duplicate
-        columns. Joining anyway would silently lose or garble data.
-        """
-        if self._joined is None:
-            problems = self.join_problems()
-            if problems:
-                raise LoadError(problems)
-            self._joined = self._build_joined_data()
-        return self._joined
-
     def join_problems(self) -> list[Error]:
         """Problems that make it unsafe to join the data files."""
         from .validators import duplicate_column, index_column, io
@@ -157,18 +156,57 @@ class Masterfile:
             for problem in validator.validate(self)
         ]
 
+    def _check_joinable(self) -> None:
+        problems = self.join_problems()
+        if problems:
+            raise LoadError(problems)
+
     @property
-    def df(self) -> pd.DataFrame:
+    def data_columns(self) -> list[str]:
+        """
+        Every data column (not the index), in output order.
+
+        Raises errors.LoadError under the same conditions as dataframe.
+        """
+        self._check_joinable()
+        # File order, then column order; the sort is stable, so this breaks ties.
+        columns = dict.fromkeys(c for f in self.files for c in f.header if c != self.index_column)
+        return sorted(columns, key=make_column_sorter(self.settings.ordering_list))
+
+    @property
+    def dataframe(self) -> pl.DataFrame:
+        """
+        All data files joined on the index column: the index column first,
+        then data columns in output order, rows sorted by ID. Missing values
+        are null.
+
+        Raises errors.LoadError if any file is unreadable or missing the
+        index column, or if there are blank or duplicate IDs or duplicate
+        columns. Joining anyway would silently lose or garble data.
+        """
+        if self._joined is None:
+            self._check_joinable()
+            self._joined = self._build_joined_data()
+        return self._joined
+
+    @property
+    def df(self) -> pl.DataFrame:
         return self.dataframe
 
-    def _build_joined_data(self) -> pd.DataFrame:
-        frames = self.dataframes
+    def _build_joined_data(self) -> pl.DataFrame:
+        index = self.index_column
+        columns = self.data_columns
+        frames = [f.data for f in self.files if f.data is not None]
         if not frames:
-            return pd.DataFrame(index=pd.Index([], name=self.index_column, dtype=str))
-        joined = pd.concat(frames, axis="columns", join="outer", sort=False).sort_index()
-        joined.index.name = self.index_column
-        sort_key = make_column_sorter(self.settings.ordering_list)
-        return joined[sorted(joined.columns, key=sort_key)]
+            return pl.DataFrame(schema={index: pl.String})
+        joined = frames[0]
+        for frame in frames[1:]:
+            joined = joined.join(frame, on=index, how="full", coalesce=True)
+        return joined.select(index, *columns).sort(index)
+
+    def write_csv(self, output: str | Path | IO[str]) -> None:
+        """Write the joined data as CSV with CRLF line endings."""
+        self.dataframe.write_csv(output, line_terminator=LINE_ENDING)
 
     def column_components(self, column_name: str) -> list[tuple[str, str]]:
         """
@@ -181,20 +219,25 @@ class Masterfile:
         return list(zip(self.components, parts, strict=True))
 
 
-def read_csv_no_alterations(csv_file: str | Path) -> pd.DataFrame:
+def read_csv_no_alterations(csv_file: str | Path) -> tuple[list[str], pl.DataFrame]:
     """
-    Read a CSV with every value as a string and the header exactly as written.
+    Read a CSV as (header, rows) with no type conversion.
 
-    pandas.read_csv renames duplicate column headers to make them unique,
-    but we want to detect duplicates ourselves, so read without a header and
-    apply the first row as column names. dtype=str and na_filter=False stop
-    pandas from converting or blanking values that look like numbers or NaN.
+    The header is exactly as written, including duplicate names, which we
+    report ourselves rather than letting the reader rename them. Rows have
+    positional column names, every value a string, and null for empty cells.
+    Blank lines are skipped.
+    Files with old-Mac CR-only line endings are read as if they used LF.
     """
-    df = pd.read_csv(csv_file, dtype=str, header=None, na_filter=False)
-    header = [str(c) for c in df.iloc[0]]
-    df = df.iloc[1:].reset_index(drop=True)
-    df.columns = pd.Index(header)
-    return df
+    with open(csv_file, "rb") as f:
+        content = f.read()
+    if b"\r" in content and b"\n" not in content:
+        content = content.replace(b"\r", b"\n")
+    table = pl.read_csv(io.BytesIO(content), has_header=False, infer_schema=False)
+    header = [v or "" for v in table.row(0)]
+    # Skip blank lines; they parse as rows of all nulls.
+    rows = table.slice(1).filter(~pl.all_horizontal(pl.all().is_null()))
+    return header, rows
 
 
 # Functions used to sort masterfile columns

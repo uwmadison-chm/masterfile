@@ -8,17 +8,12 @@
 
 from os import path
 
-import pandas as pd
 import pytest
 
-from masterfile.masterfile import LINE_ENDING
+from masterfile import errors
+from masterfile.masterfile import LINE_ENDING, read_csv_no_alterations
 from masterfile.scripts import extract
 from masterfile.scripts import masterfile as mf
-
-
-@pytest.fixture
-def df(input_file):
-    return pd.read_csv(input_file, dtype=str, na_filter=False)
 
 
 @pytest.fixture
@@ -26,26 +21,44 @@ def input_file(example_path):
     return path.join(example_path, "foo_input.csv")
 
 
+@pytest.fixture
+def table(input_file):
+    return read_csv_no_alterations(input_file)
+
+
+def extract_table(table, settings, index_col="id_number", skip=1):
+    header, rows = table
+    return extract.format_for_masterfile("input.csv", header, rows, settings, index_col, skip)
+
+
 class TestExtractMasterfileData:
-    def test_skip_rows_excludes_blanks(self, df):
-        df2 = extract._filter_rows(df, "id_number", 0)
-        assert len(df2) == (len(df) - 1)
+    def test_sets_index_column(self, table, good_mf):
+        out = extract_table(table, good_mf.settings)
+        assert out.columns[0] == good_mf.index_column
 
-    def test_skip_rows_skips(self, df):
-        df2 = extract._filter_rows(df, "id_number", 1)
-        assert len(df2) == (len(df) - 2)
+    def test_skips_rows(self, table, good_mf):
+        # 9 participants plus a description row; the all-empty row is skipped on read.
+        assert len(extract_table(table, good_mf.settings, skip=0)) == 10
+        assert len(extract_table(table, good_mf.settings, skip=1)) == 9
 
-    def test_sets_index_column(self, df, good_mf):
-        df2 = extract.format_dataframe_for_masterfile(df, good_mf.settings, "id_number", 1)
-        assert df2.index.name == good_mf.index_column
+    def test_drops_blank_ids(self, good_mf):
+        header, rows = read_csv_no_alterations_from_text("id,a_b_c_d\n1,x\n  ,y\n,z\n2,w\n")
+        out = extract.format_for_masterfile("x.csv", header, rows, good_mf.settings, "id", 0)
+        assert out["ppt_id"].to_list() == ["1", "2"]
 
-    def test_filters_rows(self, df, good_mf):
-        df2 = extract.format_dataframe_for_masterfile(df, good_mf.settings, "id_number", 1)
-        assert len(df2) == (len(df) - 2)
+    def test_filters_columns(self, table, good_mf):
+        header, _rows = table
+        out = extract_table(table, good_mf.settings)
+        assert len(out.columns) == len(header) - 2
 
-    def test_filters_columns(self, df, good_mf):
-        df2 = extract.format_dataframe_for_masterfile(df, good_mf.settings, "id_number", 1)
-        assert len(df2.columns) == (len(df.columns) - 3)
+    def test_missing_index_column(self, table, good_mf):
+        with pytest.raises(errors.LoadError):
+            extract_table(table, good_mf.settings, index_col="nope")
+
+    def test_duplicate_output_columns(self, good_mf):
+        header, rows = read_csv_no_alterations_from_text("id,a_b_c_d,a_b_c_d\n1,2,3\n")
+        with pytest.raises(errors.LoadError):
+            extract.format_for_masterfile("x.csv", header, rows, good_mf.settings, "id", 0)
 
     def test_roundtrip_file(self, input_file, good_path, tmpdir):
         outfile = str(tmpdir.join("output.csv"))
@@ -66,3 +79,11 @@ class TestExtractMasterfileData:
         assert lines[-1] == ""
         columns = lines[0].split(",")
         assert columns[0] == "ppt_id"
+
+
+def read_csv_no_alterations_from_text(text):
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False) as f:
+        f.write(text)
+    return read_csv_no_alterations(f.name)

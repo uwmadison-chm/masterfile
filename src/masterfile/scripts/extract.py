@@ -24,9 +24,10 @@ import argparse
 import logging
 import re
 
-import pandas as pd
+import polars as pl
 
-from masterfile.masterfile import LINE_ENDING
+from masterfile.errors import DuplicateColumnError, IndexNotFoundError, LoadError, Location
+from masterfile.masterfile import LINE_ENDING, read_csv_no_alterations
 from masterfile.scripts._common import file_or_stdout
 from masterfile.settings import Settings
 
@@ -34,48 +35,75 @@ logger = logging.getLogger(__name__)
 
 
 def main(args: argparse.Namespace) -> int:
-    df = pd.read_csv(args.csv_file, dtype=str, na_filter=False)
     settings = Settings.find(args.masterfile_path)
     extract_index_col = args.index_column
     if extract_index_col is None or extract_index_col.strip() == "":
         extract_index_col = settings.index_column
 
-    formatted = format_dataframe_for_masterfile(df, settings, extract_index_col, args.skip)
+    header, rows = read_csv_no_alterations(args.csv_file)
+    formatted = format_for_masterfile(
+        args.csv_file, header, rows, settings, extract_index_col, args.skip
+    )
     logger.info("Writing to %s", "stdout" if args.out_file == "-" else args.out_file)
     with file_or_stdout(args.out_file) as output:
-        formatted.to_csv(output, lineterminator=LINE_ENDING)
+        formatted.write_csv(output, line_terminator=LINE_ENDING)
     return 0
 
 
-def format_dataframe_for_masterfile(
-    df: pd.DataFrame, settings: Settings, input_index_col: str, skip_rows: int
-) -> pd.DataFrame:
+def format_for_masterfile(
+    filename: str,
+    header: list[str],
+    rows: pl.DataFrame,
+    settings: Settings,
+    input_index_col: str,
+    skip_rows: int,
+) -> pl.DataFrame:
     """
-    Return a copy of df, with:
-    * input_index_col renamed to the masterfile's index column
-    * the index column as the index
-    * only the columns that match the format (c1_c2_..._cN) included
-    * rows with a blank index excluded
+    Return the masterfile-formatted part of a CSV:
+    * input_index_col renamed to the masterfile's index column, first
+    * only the columns that match the format (c1_c2_..._cN), in input order
+    * the first skip_rows rows, and rows with a blank index, excluded
+
+    Raises LoadError if the index column is missing or a kept column name
+    appears more than once.
     """
-    index_col = settings.index_column
-    col_rx = col_match_regex(settings, input_index_col)
-    logger.debug("Column regex: %s", col_rx)
-    col_filtered = df.filter(regex=col_rx)
-    row_filtered = _filter_rows(col_filtered, input_index_col, skip_rows)
-    logger.debug("Kept %d of %d rows", len(row_filtered), len(df))
-    renamed = row_filtered.rename(columns={input_index_col: index_col})
-    return renamed.set_index(index_col)
+    if input_index_col not in header:
+        raise LoadError(
+            [
+                IndexNotFoundError(
+                    locations=[Location(filename)],
+                    message=f"index column {input_index_col} not found",
+                )
+            ]
+        )
+    col_rx = re.compile(component_col_regex(len(settings.components)))
+    index_pos = header.index(input_index_col)
+    keep = [index_pos] + [
+        i for i, name in enumerate(header) if i != index_pos and col_rx.fullmatch(name)
+    ]
+    names = [settings.index_column] + [header[i] for i in keep[1:]]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        raise LoadError(
+            [
+                DuplicateColumnError(
+                    locations=[
+                        Location.smart_create(filename=filename, column_index=i)
+                        for i in keep
+                        if header[i] == name
+                    ],
+                    message=f"duplicate column {name}",
+                )
+                for name in duplicates
+            ]
+        )
 
-
-def _filter_rows(df: pd.DataFrame, index_col: str, skip_rows: int) -> pd.DataFrame:
-    skipped = df[skip_rows:]
-    has_data = ~((skipped[index_col].str.strip() == "") | (skipped[index_col].isnull()))
-    return skipped[has_data]
-
-
-def col_match_regex(settings: Settings, input_index_col: str | None) -> str:
-    index_col = input_index_col or settings.index_column
-    return f"(^{re.escape(index_col)}$)|(^{component_col_regex(len(settings.components))}$)"
+    selected = rows.select([rows.columns[i] for i in keep])
+    selected.columns = names
+    index = pl.col(settings.index_column)
+    kept = selected.slice(skip_rows).filter(index.is_not_null() & (index.str.strip_chars() != ""))
+    logger.debug("Kept %d of %d rows", len(kept), len(rows))
+    return kept
 
 
 def component_col_regex(component_count: int) -> str:

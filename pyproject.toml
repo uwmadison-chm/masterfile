@@ -17,7 +17,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
-    "pandas>=2.2",
+    "polars>=2.2.0",
     "pyyaml>=6.0",
 ]
 

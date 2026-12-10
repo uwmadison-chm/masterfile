@@ -58,8 +58,10 @@ import masterfile
 # /path/dictionary.
 mf = masterfile.load("/path")
 
-# All data files joined on the index column. Raises masterfile.errors.LoadError
-# if there are unreadable files, duplicate IDs, or duplicate columns.
+# All data files joined on the index column, as a polars DataFrame with the
+# index column first and every value a string. Raises
+# masterfile.errors.LoadError if there are unreadable files, duplicate IDs, or
+# duplicate columns. Use df.to_pandas() if you need pandas.
 df = mf.dataframe
 ```
 

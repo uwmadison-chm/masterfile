@@ -42,8 +42,8 @@ def column_components(mf: Masterfile) -> dict[str, set[str]]:
     mappings.
     """
     mapping: defaultdict[str, set[str]] = defaultdict(set)
-    for col in mf.df.columns:
-        parts = str(col).split("_")
+    for col in mf.data_columns:
+        parts = col.split("_")
         for index, component in enumerate(mf.components):
             mapping[component].add(parts[index])
     return mapping

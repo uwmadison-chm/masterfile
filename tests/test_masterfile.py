@@ -24,14 +24,14 @@ class TestDataFile:
     def test_loads_good_file(self, good_csvs):
         df = DataFile.load(good_csvs[0], SETTINGS)
         assert not df.errors
-        assert df.raw is not None
+        assert df.rows is not None
         assert df.data is not None
-        assert df.data.index.name == "ppt_id"
+        assert df.data.columns[0] == "ppt_id"
         assert df.header[0] == "ppt_id"
 
     def test_missing_file_is_read_error(self, tmp_path):
         df = DataFile.load(str(tmp_path / "bogus.csv"), SETTINGS)
-        assert df.raw is None
+        assert df.rows is None
         assert df.data is None
         assert [type(e) for e in df.errors] == [errors.FileReadError]
 
@@ -41,19 +41,30 @@ class TestDataFile:
 
     def test_missing_index_column(self, tmp_path):
         df = DataFile.load(write(tmp_path / "f.csv", "id,a_b\n1,2\n"), SETTINGS)
-        assert df.raw is not None
-        assert df.data is None
+        assert df.readable
         assert [type(e) for e in df.errors] == [errors.IndexNotFoundError]
 
     def test_keeps_duplicate_headers(self, tmp_path):
         df = DataFile.load(write(tmp_path / "f.csv", "ppt_id,a_b,a_b\n1,2,3\n"), SETTINGS)
         assert df.header == ["ppt_id", "a_b", "a_b"]
+        assert df.data is None
+        assert df.column_values("a_b") == ["2"]
 
     def test_values_stay_strings(self, tmp_path):
         df = DataFile.load(write(tmp_path / "f.csv", "ppt_id,a_b\n007,NA\n"), SETTINGS)
         assert df.data is not None
-        assert df.data.index.tolist() == ["007"]
-        assert df.data["a_b"].tolist() == ["NA"]
+        assert df.data["ppt_id"].to_list() == ["007"]
+        assert df.data["a_b"].to_list() == ["NA"]
+
+    def test_blank_lines_skipped_and_empty_cells_null(self, tmp_path):
+        df = DataFile.load(write(tmp_path / "f.csv", "ppt_id,a_b\r\n1,\r\n\r\n2,x\r\n"), SETTINGS)
+        assert df.data is not None
+        assert df.data.rows() == [("1", None), ("2", "x")]
+
+    def test_cr_only_line_endings(self, tmp_path):
+        df = DataFile.load(write(tmp_path / "f.csv", "ppt_id,a_b\r1,x\r"), SETTINGS)
+        assert df.data is not None
+        assert df.data.rows() == [("1", "x")]
 
 
 class TestMasterfile:
@@ -64,7 +75,6 @@ class TestMasterfile:
 
     def test_loads_every_csv(self, good_mf, good_csvs):
         assert sorted(f.path for f in good_mf.files) == sorted(good_csvs)
-        assert len(good_mf.dataframes) == len(good_csvs)
         assert not good_mf.errors
 
     def test_loads_dictionary(self, good_mf):
@@ -91,8 +101,7 @@ class TestMasterfile:
     def test_duplicates_are_kept_for_validation(self, example_path):
         mf = Masterfile.load(Path(example_path) / "duplicates")
         f1 = next(f for f in mf.files if f.path.endswith("f1.csv"))
-        assert f1.data is not None
-        assert f1.data.index.tolist() == ["1", "2", "10", "2"]
+        assert f1.column_values("ppt_id") == ["1", "2", "10", "2"]
         assert [type(p) for p in mf.join_problems()] == [
             errors.DuplicateIndexValueError,
             errors.DuplicateColumnError,
@@ -104,13 +113,14 @@ class TestMasterfile:
         assert isinstance(info.value.problems[0], errors.FileReadError)
 
     def test_joined_dataframe_index(self, good_mf):
-        assert good_mf.df.index.name == good_mf.index_column
+        assert good_mf.df.columns[0] == good_mf.index_column
+        assert good_mf.df.columns[1:] == good_mf.data_columns
 
     def test_no_data_files_gives_empty_frame(self, tmp_path):
         write(tmp_path / "settings.yml", "index_column: ppt_id\ncomponents: [a, b]\n")
         mf = Masterfile.load(tmp_path)
-        assert mf.dataframe.empty
-        assert mf.dataframe.index.name == "ppt_id"
+        assert mf.dataframe.is_empty()
+        assert mf.dataframe.columns == ["ppt_id"]
 
     def test_module_level_load(self, good_path):
         mf = masterfile.load(good_path)

@@ -30,8 +30,3 @@ class TestFormatters:
             column_number_to_column_id(-1)
         with pytest.raises(ValueError):
             column_number_to_column_id(0)
-
-    def test_column_number_to_column_id_accepts_numpy_ints(self):
-        import numpy as np
-
-        assert column_number_to_column_id(np.int64(27))  # ty: ignore[invalid-argument-type] == "AA"
